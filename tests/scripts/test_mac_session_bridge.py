@@ -34,3 +34,35 @@ class TestMacSessionBridgeHTTP(AioHTTPTestCase):
         assert response.status == 400
         data = await response.json()
         assert data == {"error": "session_id is required"}
+
+
+class TestMacSessionBridgeWS(AioHTTPTestCase):
+    async def get_application(self):
+        app = bridge.create_app(session_provider=FakeSessionProvider())
+        app["bridge_event_queue"] = []
+        return app
+
+    async def test_ws_starts_with_bound_event(self):
+        ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
+        message = await ws.receive_json()
+        assert message == {
+            "type": "assistant.bound",
+            "payload": {"session_id": "sess-main"},
+        }
+
+    async def test_publish_progress_event_is_compressed_for_clients(self):
+        app = self.app
+        ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
+        await ws.receive_json()  # consume assistant.bound
+
+        await bridge.publish_session_event(
+            app,
+            "sess-main",
+            {"event": "tool.started", "tool_name": "pytest", "preview": "Running tests"},
+        )
+
+        message = await ws.receive_json()
+        assert message == {
+            "type": "assistant.tool",
+            "payload": {"summary": "pytest: Running tests", "session_id": "sess-main"},
+        }
