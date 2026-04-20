@@ -6,6 +6,7 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
+.worktrees/
 
 # iOS / Xcode ephemeral state
 apps/hermes-assistant-ios/build-device/
