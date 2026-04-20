@@ -18,4 +18,9 @@ final class PinnedSessionStore: ObservableObject {
         pinnedSessionID = sessionID
         defaults.set(sessionID, forKey: Self.defaultsKey)
     }
+
+    func clearPinnedSessionID() {
+        pinnedSessionID = nil
+        defaults.removeObject(forKey: Self.defaultsKey)
+    }
 }

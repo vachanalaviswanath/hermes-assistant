@@ -27,4 +27,14 @@ final class PinnedSessionStoreTests: XCTestCase {
 
         XCTAssertEqual(store.pinnedSessionID, "sess-main")
     }
+
+    func testClearPinnedSessionIDRemovesStoredValue() {
+        defaults.set("sess-main", forKey: PinnedSessionStore.defaultsKey)
+        let store = PinnedSessionStore(defaults: defaults)
+
+        store.clearPinnedSessionID()
+
+        XCTAssertNil(store.pinnedSessionID)
+        XCTAssertNil(defaults.string(forKey: PinnedSessionStore.defaultsKey))
+    }
 }
