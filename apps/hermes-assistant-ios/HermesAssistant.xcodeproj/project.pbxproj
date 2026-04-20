@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000001 /* BridgeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* BridgeModels.swift */; };
+		A10000000000000000000002 /* BridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* BridgeClient.swift */; };
+		A10000000000000000000003 /* PinnedSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* PinnedSessionStore.swift */; };
+		A10000000000000000000004 /* DeskAssistantViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* DeskAssistantViewModel.swift */; };
+		A10000000000000000000005 /* DeskModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* DeskModeView.swift */; };
+		A10000000000000000000006 /* BridgeClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* BridgeClientTests.swift */; };
+		A10000000000000000000007 /* PinnedSessionStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* PinnedSessionStoreTests.swift */; };
+		A10000000000000000000008 /* DeskAssistantViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* DeskAssistantViewModelTests.swift */; };
 		08A6561D57C818ACD0F3E66E /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CEE6526B251020D8A076B33 /* ChatViewModel.swift */; };
 		0CD56704B00CC775C6AEE358 /* VoiceAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD53CA1626AD01FE657E580C /* VoiceAssistant.swift */; };
 		0D70B0785A097307F2E32069 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690A05F90BFC67C80E1F5531 /* ContentView.swift */; };
@@ -50,6 +58,14 @@
 		9CEE6526B251020D8A076B33 /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
 		A3273DE6A087F1EE083C79D0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		AD53CA1626AD01FE657E580C /* VoiceAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAssistant.swift; sourceTree = "<group>"; };
+		B10000000000000000000001 /* BridgeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeModels.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* BridgeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeClient.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* PinnedSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedSessionStore.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* DeskAssistantViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskAssistantViewModel.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* DeskModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskModeView.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* BridgeClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeClientTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* PinnedSessionStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedSessionStoreTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000008 /* DeskAssistantViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskAssistantViewModelTests.swift; sourceTree = "<group>"; };
 		B1E66069D33A4FA18C4A6F6B /* OperatorHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperatorHubView.swift; sourceTree = "<group>"; };
 		E75916572C0BABF15D9AD09F /* RelaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelaySettings.swift; sourceTree = "<group>"; };
 		E7D211C2736C48ED96A2CDE6 /* CompactConversationPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompactConversationPreview.swift; sourceTree = "<group>"; };
@@ -89,7 +105,10 @@
 		E7971BBDE736B4B12AA5E60B /* HermesAssistantTests */ = {
 			isa = PBXGroup;
 			children = (
+				B10000000000000000000006 /* BridgeClientTests.swift */,
+				B10000000000000000000008 /* DeskAssistantViewModelTests.swift */,
 				6CED6CDC342D02260423D716 /* ChatViewModelTests.swift */,
+				B10000000000000000000007 /* PinnedSessionStoreTests.swift */,
 			);
 			path = HermesAssistantTests;
 			sourceTree = "<group>";
@@ -98,15 +117,20 @@
 			isa = PBXGroup;
 			children = (
 				F36596DF7BAFF3862EE6C6AB /* AssistantPresenceView.swift */,
+				B10000000000000000000002 /* BridgeClient.swift */,
+				B10000000000000000000001 /* BridgeModels.swift */,
 				3B5455C4A8A0A3E801999807 /* ChatMessage.swift */,
 				9CEE6526B251020D8A076B33 /* ChatViewModel.swift */,
 				E7D211C2736C48ED96A2CDE6 /* CompactConversationPreview.swift */,
 				690A05F90BFC67C80E1F5531 /* ContentView.swift */,
+				B10000000000000000000004 /* DeskAssistantViewModel.swift */,
+				B10000000000000000000005 /* DeskModeView.swift */,
 				34CD3DA8BFCEBD721A852273 /* HermesAssistantApp.swift */,
 				631CF499DBC2F0B57DCF31B5 /* HermesDashboardModels.swift */,
 				032412E3786AB60DF41EE1E7 /* HermesEnvironment.swift */,
 				A3273DE6A087F1EE083C79D0 /* Info.plist */,
 				B1E66069D33A4FA18C4A6F6B /* OperatorHubView.swift */,
+				B10000000000000000000003 /* PinnedSessionStore.swift */,
 				75A71B30B340DCE88D4022DE /* RelayClient.swift */,
 				E75916572C0BABF15D9AD09F /* RelaySettings.swift */,
 				5AC6EF14A12743889D58A7D6 /* ShellHomeView.swift */,
@@ -203,7 +227,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A10000000000000000000006 /* BridgeClientTests.swift in Sources */,
+				A10000000000000000000008 /* DeskAssistantViewModelTests.swift in Sources */,
 				F61C4A8C39C28C46024AAE69 /* ChatViewModelTests.swift in Sources */,
+				A10000000000000000000007 /* PinnedSessionStoreTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -212,14 +239,19 @@
 			buildActionMask = 2147483647;
 			files = (
 				D3060D2CA9ED65BA60951349 /* AssistantPresenceView.swift in Sources */,
+				A10000000000000000000002 /* BridgeClient.swift in Sources */,
+				A10000000000000000000001 /* BridgeModels.swift in Sources */,
 				1C35DA1D9724BA7426BC4C45 /* ChatMessage.swift in Sources */,
 				08A6561D57C818ACD0F3E66E /* ChatViewModel.swift in Sources */,
 				8BE432CB1B2747DEB0F6C483 /* CompactConversationPreview.swift in Sources */,
 				0D70B0785A097307F2E32069 /* ContentView.swift in Sources */,
+				A10000000000000000000004 /* DeskAssistantViewModel.swift in Sources */,
+				A10000000000000000000005 /* DeskModeView.swift in Sources */,
 				78E375355B22EF096EC514D5 /* HermesAssistantApp.swift in Sources */,
 				D928E99F27D290BB86A3B727 /* HermesDashboardModels.swift in Sources */,
 				5F2306897CCBCDF543286A82 /* HermesEnvironment.swift in Sources */,
 				437D7CC2C2A342E1B03A412F /* OperatorHubView.swift in Sources */,
+				A10000000000000000000003 /* PinnedSessionStore.swift in Sources */,
 				E981D4BB9E40E5F025EA4DCA /* RelayClient.swift in Sources */,
 				DB5418CD1D47A3B9AD5A9ED6 /* RelaySettings.swift in Sources */,
 				2E5A0A82D11A4A1FA7F3D12B /* ShellHomeView.swift in Sources */,

@@ -1,0 +1,40 @@
+import Foundation
+
+struct BridgeSessionSummary: Codable, Equatable, Identifiable {
+    let id: String
+    let title: String
+    let source: String
+    let status: String
+}
+
+enum BridgeAssistantEventDecodingError: Error, Equatable {
+    case unsupportedEvent(String)
+}
+
+enum BridgeAssistantEvent: Equatable, Decodable {
+    case completed(summary: String, sessionID: String)
+
+    private enum CodingKeys: String, CodingKey {
+        case type
+        case payload
+    }
+
+    private enum PayloadKeys: String, CodingKey {
+        case summary
+        case sessionID = "session_id"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try container.decode(String.self, forKey: .type)
+
+        guard type == "assistant.completed" else {
+            throw BridgeAssistantEventDecodingError.unsupportedEvent(type)
+        }
+
+        let payload = try container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .payload)
+        let summary = try payload.decode(String.self, forKey: .summary)
+        let sessionID = try payload.decode(String.self, forKey: .sessionID)
+        self = .completed(summary: summary, sessionID: sessionID)
+    }
+}
