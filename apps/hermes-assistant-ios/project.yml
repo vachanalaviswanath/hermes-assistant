@@ -1,0 +1,61 @@
+name: HermesAssistant
+author: Hermes Agent
+options:
+  bundleIdPrefix: ai.hermes
+  deploymentTarget:
+    iOS: '17.0'
+packages:
+  argmax-oss-swift:
+    url: https://github.com/argmaxinc/argmax-oss-swift.git
+    from: 0.9.0
+configs:
+  Debug: debug
+  Release: release
+settings:
+  base:
+    PRODUCT_BUNDLE_IDENTIFIER: ai.hermes.assistant
+    SWIFT_VERSION: 5.0
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+targets:
+  HermesAssistant:
+    type: application
+    platform: iOS
+    sources:
+      - HermesAssistant
+    dependencies:
+      - package: argmax-oss-swift
+        product: WhisperKit
+    settings:
+      base:
+        INFOPLIST_FILE: HermesAssistant/Info.plist
+        PRODUCT_NAME: HermesAssistant
+        DEVELOPMENT_TEAM: 'Z6TH5ALL6C'
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: HermesAssistant/Info.plist
+      properties:
+        CFBundleDisplayName: HermesAssistant
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocalNetworkUsageDescription: Hermes needs local network access to reach your Mac-hosted relay and API.
+        NSMicrophoneUsageDescription: Voice input for talking to Hermes.
+        NSSpeechRecognitionUsageDescription: Speech recognition for talking to Hermes.
+        ITSAppUsesNonExemptEncryption: false
+  HermesAssistantTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - HermesAssistantTests
+    dependencies:
+      - target: HermesAssistant
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.hermes.assistant.tests
+        GENERATE_INFOPLIST_FILE: YES
+        DEVELOPMENT_TEAM: 'Z6TH5ALL6C'
+        CODE_SIGN_STYLE: Automatic

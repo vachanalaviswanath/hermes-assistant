@@ -1,0 +1,23 @@
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# iOS / Xcode ephemeral state
+apps/hermes-assistant-ios/build-device/
+apps/hermes-assistant-ios/**/xcuserdata/
+*.xcresult
+DerivedData/
+
+# Node / generated bridge assets
+scripts/whatsapp-bridge/node_modules/
+
+# Local logs / temp files
+logs/
+tmp/
+*.log
+*.pid

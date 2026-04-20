@@ -1,0 +1,495 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		08A6561D57C818ACD0F3E66E /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CEE6526B251020D8A076B33 /* ChatViewModel.swift */; };
+		0CD56704B00CC775C6AEE358 /* VoiceAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD53CA1626AD01FE657E580C /* VoiceAssistant.swift */; };
+		0D70B0785A097307F2E32069 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690A05F90BFC67C80E1F5531 /* ContentView.swift */; };
+		1C35DA1D9724BA7426BC4C45 /* ChatMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B5455C4A8A0A3E801999807 /* ChatMessage.swift */; };
+		2E5A0A82D11A4A1FA7F3D12B /* ShellHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC6EF14A12743889D58A7D6 /* ShellHomeView.swift */; };
+		437D7CC2C2A342E1B03A412F /* OperatorHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1E66069D33A4FA18C4A6F6B /* OperatorHubView.swift */; };
+		5F2306897CCBCDF543286A82 /* HermesEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 032412E3786AB60DF41EE1E7 /* HermesEnvironment.swift */; };
+		78E375355B22EF096EC514D5 /* HermesAssistantApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34CD3DA8BFCEBD721A852273 /* HermesAssistantApp.swift */; };
+		8BE432CB1B2747DEB0F6C483 /* CompactConversationPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7D211C2736C48ED96A2CDE6 /* CompactConversationPreview.swift */; };
+		D3060D2CA9ED65BA60951349 /* AssistantPresenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F36596DF7BAFF3862EE6C6AB /* AssistantPresenceView.swift */; };
+		D928E99F27D290BB86A3B727 /* HermesDashboardModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631CF499DBC2F0B57DCF31B5 /* HermesDashboardModels.swift */; };
+		DB5418CD1D47A3B9AD5A9ED6 /* RelaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = E75916572C0BABF15D9AD09F /* RelaySettings.swift */; };
+		DE5D7B76266C44509D0F1402 /* ShellComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B4271735BD84B3CB46F684F /* ShellComposerView.swift */; };
+		E981D4BB9E40E5F025EA4DCA /* RelayClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75A71B30B340DCE88D4022DE /* RelayClient.swift */; };
+		EFEA741704B98454D1C67368 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4345A4D1ECA7B7834F5D1A76 /* WhisperKit */; };
+		F61C4A8C39C28C46024AAE69 /* ChatViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CED6CDC342D02260423D716 /* ChatViewModelTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AC71FC4EF71A5C05B127C74D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 525CE37E381E0B1580D7DC4A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2A51D77099F10D6DE169E260;
+			remoteInfo = HermesAssistant;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		032412E3786AB60DF41EE1E7 /* HermesEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermesEnvironment.swift; sourceTree = "<group>"; };
+		1598AD61FC8DF2A2202C9D53 /* HermesAssistantTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HermesAssistantTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		34CD3DA8BFCEBD721A852273 /* HermesAssistantApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermesAssistantApp.swift; sourceTree = "<group>"; };
+		3B5455C4A8A0A3E801999807 /* ChatMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMessage.swift; sourceTree = "<group>"; };
+		493B3256F07072A94E44893B /* HermesAssistant.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HermesAssistant.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AC6EF14A12743889D58A7D6 /* ShellHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellHomeView.swift; sourceTree = "<group>"; };
+		631CF499DBC2F0B57DCF31B5 /* HermesDashboardModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HermesDashboardModels.swift; sourceTree = "<group>"; };
+		690A05F90BFC67C80E1F5531 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		6CED6CDC342D02260423D716 /* ChatViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModelTests.swift; sourceTree = "<group>"; };
+		7B4271735BD84B3CB46F684F /* ShellComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellComposerView.swift; sourceTree = "<group>"; };
+		75A71B30B340DCE88D4022DE /* RelayClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayClient.swift; sourceTree = "<group>"; };
+		9CEE6526B251020D8A076B33 /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
+		A3273DE6A087F1EE083C79D0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		AD53CA1626AD01FE657E580C /* VoiceAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAssistant.swift; sourceTree = "<group>"; };
+		B1E66069D33A4FA18C4A6F6B /* OperatorHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperatorHubView.swift; sourceTree = "<group>"; };
+		E75916572C0BABF15D9AD09F /* RelaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelaySettings.swift; sourceTree = "<group>"; };
+		E7D211C2736C48ED96A2CDE6 /* CompactConversationPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompactConversationPreview.swift; sourceTree = "<group>"; };
+		F36596DF7BAFF3862EE6C6AB /* AssistantPresenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssistantPresenceView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7989F689297765C44746920D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EFEA741704B98454D1C67368 /* WhisperKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		46D19736D5005C17623F260E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				493B3256F07072A94E44893B /* HermesAssistant.app */,
+				1598AD61FC8DF2A2202C9D53 /* HermesAssistantTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		6BAE6BDCA37345639CC7F0D5 = {
+			isa = PBXGroup;
+			children = (
+				FB96605CB2246125984F9008 /* HermesAssistant */,
+				E7971BBDE736B4B12AA5E60B /* HermesAssistantTests */,
+				46D19736D5005C17623F260E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E7971BBDE736B4B12AA5E60B /* HermesAssistantTests */ = {
+			isa = PBXGroup;
+			children = (
+				6CED6CDC342D02260423D716 /* ChatViewModelTests.swift */,
+			);
+			path = HermesAssistantTests;
+			sourceTree = "<group>";
+		};
+		FB96605CB2246125984F9008 /* HermesAssistant */ = {
+			isa = PBXGroup;
+			children = (
+				F36596DF7BAFF3862EE6C6AB /* AssistantPresenceView.swift */,
+				3B5455C4A8A0A3E801999807 /* ChatMessage.swift */,
+				9CEE6526B251020D8A076B33 /* ChatViewModel.swift */,
+				E7D211C2736C48ED96A2CDE6 /* CompactConversationPreview.swift */,
+				690A05F90BFC67C80E1F5531 /* ContentView.swift */,
+				34CD3DA8BFCEBD721A852273 /* HermesAssistantApp.swift */,
+				631CF499DBC2F0B57DCF31B5 /* HermesDashboardModels.swift */,
+				032412E3786AB60DF41EE1E7 /* HermesEnvironment.swift */,
+				A3273DE6A087F1EE083C79D0 /* Info.plist */,
+				B1E66069D33A4FA18C4A6F6B /* OperatorHubView.swift */,
+				75A71B30B340DCE88D4022DE /* RelayClient.swift */,
+				E75916572C0BABF15D9AD09F /* RelaySettings.swift */,
+				5AC6EF14A12743889D58A7D6 /* ShellHomeView.swift */,
+				7B4271735BD84B3CB46F684F /* ShellComposerView.swift */,
+				AD53CA1626AD01FE657E580C /* VoiceAssistant.swift */,
+			);
+			path = HermesAssistant;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		2A51D77099F10D6DE169E260 /* HermesAssistant */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 865BFDE358DB901BE902DC20 /* Build configuration list for PBXNativeTarget "HermesAssistant" */;
+			buildPhases = (
+				B02E461CC840BA809E916DA8 /* Sources */,
+				7989F689297765C44746920D /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HermesAssistant;
+			packageProductDependencies = (
+				4345A4D1ECA7B7834F5D1A76 /* WhisperKit */,
+			);
+			productName = HermesAssistant;
+			productReference = 493B3256F07072A94E44893B /* HermesAssistant.app */;
+			productType = "com.apple.product-type.application";
+		};
+		AB2D9FEBA70F8FBA5696F6F8 /* HermesAssistantTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F94B2816898D1D725F6BC5F2 /* Build configuration list for PBXNativeTarget "HermesAssistantTests" */;
+			buildPhases = (
+				416619BC43F8F80C9AE0EC64 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				233D71E56A89D0483F2A385F /* PBXTargetDependency */,
+			);
+			name = HermesAssistantTests;
+			packageProductDependencies = (
+			);
+			productName = HermesAssistantTests;
+			productReference = 1598AD61FC8DF2A2202C9D53 /* HermesAssistantTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		525CE37E381E0B1580D7DC4A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					2A51D77099F10D6DE169E260 = {
+						DevelopmentTeam = Z6TH5ALL6C;
+						ProvisioningStyle = Automatic;
+					};
+					AB2D9FEBA70F8FBA5696F6F8 = {
+						DevelopmentTeam = Z6TH5ALL6C;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 2175ADF503446CED9C70F7D9 /* Build configuration list for PBXProject "HermesAssistant" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 6BAE6BDCA37345639CC7F0D5;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				5949191668FDD693DDD5FF48 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 46D19736D5005C17623F260E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				2A51D77099F10D6DE169E260 /* HermesAssistant */,
+				AB2D9FEBA70F8FBA5696F6F8 /* HermesAssistantTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		416619BC43F8F80C9AE0EC64 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F61C4A8C39C28C46024AAE69 /* ChatViewModelTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B02E461CC840BA809E916DA8 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D3060D2CA9ED65BA60951349 /* AssistantPresenceView.swift in Sources */,
+				1C35DA1D9724BA7426BC4C45 /* ChatMessage.swift in Sources */,
+				08A6561D57C818ACD0F3E66E /* ChatViewModel.swift in Sources */,
+				8BE432CB1B2747DEB0F6C483 /* CompactConversationPreview.swift in Sources */,
+				0D70B0785A097307F2E32069 /* ContentView.swift in Sources */,
+				78E375355B22EF096EC514D5 /* HermesAssistantApp.swift in Sources */,
+				D928E99F27D290BB86A3B727 /* HermesDashboardModels.swift in Sources */,
+				5F2306897CCBCDF543286A82 /* HermesEnvironment.swift in Sources */,
+				437D7CC2C2A342E1B03A412F /* OperatorHubView.swift in Sources */,
+				E981D4BB9E40E5F025EA4DCA /* RelayClient.swift in Sources */,
+				DB5418CD1D47A3B9AD5A9ED6 /* RelaySettings.swift in Sources */,
+				2E5A0A82D11A4A1FA7F3D12B /* ShellHomeView.swift in Sources */,
+				DE5D7B76266C44509D0F1402 /* ShellComposerView.swift in Sources */,
+				0CD56704B00CC775C6AEE358 /* VoiceAssistant.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		233D71E56A89D0483F2A385F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2A51D77099F10D6DE169E260 /* HermesAssistant */;
+			targetProxy = AC71FC4EF71A5C05B127C74D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		10274B78E3C39840E601383C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z6TH5ALL6C;
+				INFOPLIST_FILE = HermesAssistant/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = HermesAssistant;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		97F8D4B38BCAC662194453FC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z6TH5ALL6C;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.hermes.assistant.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HermesAssistant.app/HermesAssistant";
+			};
+			name = Debug;
+		};
+		E1D243D7902B6CEBEFC7A09A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.hermes.assistant;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E96CA75644409AE6A4B86C7D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z6TH5ALL6C;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = ai.hermes.assistant.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HermesAssistant.app/HermesAssistant";
+			};
+			name = Release;
+		};
+		F6A04E59DEA5D6E813C2E7DC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.hermes.assistant;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FEA2AC52D1BFCCAD034DBDD1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = Z6TH5ALL6C;
+				INFOPLIST_FILE = HermesAssistant/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_NAME = HermesAssistant;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2175ADF503446CED9C70F7D9 /* Build configuration list for PBXProject "HermesAssistant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F6A04E59DEA5D6E813C2E7DC /* Debug */,
+				E1D243D7902B6CEBEFC7A09A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		865BFDE358DB901BE902DC20 /* Build configuration list for PBXNativeTarget "HermesAssistant" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10274B78E3C39840E601383C /* Debug */,
+				FEA2AC52D1BFCCAD034DBDD1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F94B2816898D1D725F6BC5F2 /* Build configuration list for PBXNativeTarget "HermesAssistantTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				97F8D4B38BCAC662194453FC /* Debug */,
+				E96CA75644409AE6A4B86C7D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5949191668FDD693DDD5FF48 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/argmax-oss-swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 0.9.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4345A4D1ECA7B7834F5D1A76 /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5949191668FDD693DDD5FF48 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */;
+			productName = WhisperKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 525CE37E381E0B1580D7DC4A /* Project object */;
+}
