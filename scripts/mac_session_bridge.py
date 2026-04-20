@@ -26,7 +26,7 @@ async def get_binding(request: web.Request) -> web.Response:
 
 async def set_binding(request: web.Request) -> web.Response:
     payload = await request.json()
-    session_id = str(payload["session_id"])
+    session_id = payload["session_id"]
     request.app["pinned_session_store"].set(session_id)
     return web.json_response({"session_id": session_id})
 
