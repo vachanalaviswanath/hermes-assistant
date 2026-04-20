@@ -1,4 +1,3 @@
-import pytest
 from aiohttp.test_utils import AioHTTPTestCase
 
 from scripts import mac_session_bridge as bridge
@@ -29,3 +28,9 @@ class TestMacSessionBridgeHTTP(AioHTTPTestCase):
         response = await self.client.request("GET", "/assistant/session-binding")
         data = await response.json()
         assert data == {"session_id": "sess-main"}
+
+    async def test_set_binding_rejects_missing_session_id(self):
+        response = await self.client.request("POST", "/assistant/session-binding", json={})
+        assert response.status == 400
+        data = await response.json()
+        assert data == {"error": "session_id is required"}
