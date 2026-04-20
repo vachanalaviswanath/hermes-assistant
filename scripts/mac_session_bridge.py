@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from aiohttp import web
+
+
+class InMemoryPinnedSessionStore:
+    def __init__(self) -> None:
+        self._session_id: str | None = None
+
+    def get(self) -> str | None:
+        return self._session_id
+
+    def set(self, session_id: str) -> None:
+        self._session_id = session_id
+
+
+async def list_sessions(request: web.Request) -> web.Response:
+    provider = request.app["session_provider"]
+    return web.json_response({"sessions": provider.list_sessions()})
+
+
+async def get_binding(request: web.Request) -> web.Response:
+    store = request.app["pinned_session_store"]
+    return web.json_response({"session_id": store.get()})
+
+
+async def set_binding(request: web.Request) -> web.Response:
+    payload = await request.json()
+    session_id = str(payload["session_id"])
+    request.app["pinned_session_store"].set(session_id)
+    return web.json_response({"session_id": session_id})
+
+
+def create_app(
+    session_provider,
+    pinned_session_store: InMemoryPinnedSessionStore | None = None,
+) -> web.Application:
+    app = web.Application()
+    app["session_provider"] = session_provider
+    app["pinned_session_store"] = pinned_session_store or InMemoryPinnedSessionStore()
+    app.router.add_get("/assistant/sessions", list_sessions)
+    app.router.add_get("/assistant/session-binding", get_binding)
+    app.router.add_post("/assistant/session-binding", set_binding)
+    return app
