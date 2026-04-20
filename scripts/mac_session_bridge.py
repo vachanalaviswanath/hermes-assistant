@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import asyncio
+
 from aiohttp import WSMsgType
 from aiohttp import web
 
 SESSION_PROVIDER_KEY = web.AppKey("session_provider", object)
 PINNED_SESSION_STORE_KEY = web.AppKey("pinned_session_store", object)
-WS_CLIENTS_KEY = web.AppKey("ws_clients", dict[str, set[web.WebSocketResponse]])
 
 
 class InMemoryPinnedSessionStore:
@@ -52,7 +53,7 @@ async def set_binding(request: web.Request) -> web.Response:
 
 
 async def publish_session_event(app: web.Application, session_id: str, event: dict) -> None:
-    listeners = app[WS_CLIENTS_KEY].get(session_id, set())
+    listeners = app["ws_clients"].get(session_id, set())
     compressed = _compress_event(session_id, event)
     for ws in list(listeners):
         await ws.send_json(compressed)
@@ -63,7 +64,7 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse()
     await ws.prepare(request)
 
-    listeners = request.app[WS_CLIENTS_KEY].setdefault(session_id, set())
+    listeners = request.app["ws_clients"].setdefault(session_id, set())
     listeners.add(ws)
     await ws.send_json({"type": "assistant.bound", "payload": {"session_id": session_id}})
 
@@ -82,7 +83,7 @@ def create_app(
     app = web.Application()
     app[SESSION_PROVIDER_KEY] = session_provider
     app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
-    app[WS_CLIENTS_KEY] = {}
+    app["ws_clients"] = {}
     app.router.add_get("/assistant/sessions", list_sessions)
     app.router.add_get("/assistant/session-binding", get_binding)
     app.router.add_post("/assistant/session-binding", set_binding)
