@@ -49,7 +49,12 @@ struct ContentView: View {
                 )
                 .tag(1)
 
-                OperatorHubView(viewModel: viewModel)
+                OperatorHubView(
+                    viewModel: viewModel,
+                    onDone: {
+                        selectedSurface = 0
+                    }
+                )
                     .environmentObject(settings)
                     .environmentObject(pinnedSessionStore)
                     .tag(2)

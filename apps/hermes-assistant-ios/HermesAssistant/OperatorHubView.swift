@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OperatorHubView: View {
     @ObservedObject var viewModel: ChatViewModel
+    let onDone: (() -> Void)?
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.dismiss) private var dismiss
     @State private var localSessionSearchText: String = ""
@@ -200,7 +201,7 @@ struct OperatorHubView: View {
                             Button {
                                 settings.conversationName = summary.name
                                 viewModel.activateConversation(summary.name)
-                                dismiss()
+                                closeOperatorHub()
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
@@ -241,12 +242,12 @@ struct OperatorHubView: View {
             .navigationTitle("Operator Hub")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { closeOperatorHub() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         viewModel.startNewConversation(settings: settings)
-                        dismiss()
+                        closeOperatorHub()
                     } label: {
                         Label("New", systemImage: "square.and.pencil")
                     }
@@ -375,6 +376,14 @@ struct OperatorHubView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    private func closeOperatorHub() {
+        if let onDone {
+            onDone()
+        } else {
+            dismiss()
+        }
     }
 }
 
