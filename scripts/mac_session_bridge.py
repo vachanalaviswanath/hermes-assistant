@@ -5,6 +5,7 @@ import base64
 import os
 import time
 import uuid
+from pathlib import Path
 
 from aiohttp import WSMsgType
 from aiohttp import web
@@ -25,6 +26,66 @@ SESSION_PROVIDER_KEY = web.AppKey("session_provider", object)
 PINNED_SESSION_STORE_KEY = web.AppKey("pinned_session_store", object)
 VOICE_RUNTIME_KEY = web.AppKey("voice_runtime", object)
 SESSION_RUNNER_KEY = web.AppKey("session_runner", object)
+WS_CLIENTS_KEY = web.AppKey("ws_clients", dict)
+
+HOST = os.getenv("HERMES_ASSISTANT_BRIDGE_HOST", os.getenv("APPLE_RELAY_HOST", "127.0.0.1"))
+PORT = int(os.getenv("HERMES_ASSISTANT_BRIDGE_PORT", "8766"))
+
+
+class SessionDBSessionProvider:
+    def __init__(
+        self,
+        db=None,
+        *,
+        limit: int = 20,
+        active_window_seconds: int = 30 * 60,
+        now=time.time,
+    ) -> None:
+        self._db = db
+        self._limit = limit
+        self._active_window_seconds = active_window_seconds
+        self._now = now
+
+    def list_sessions(self) -> list[dict[str, str]]:
+        db = self._get_db()
+        if db is None:
+            return []
+
+        rows = db.list_sessions_rich(limit=self._limit)
+        cutoff = float(self._now()) - float(self._active_window_seconds)
+        sessions: list[dict[str, str]] = []
+        for row in rows:
+            message_count = int(row.get("message_count") or 0)
+            if message_count <= 0:
+                continue
+            title = str(row.get("title") or row.get("preview") or row.get("id") or "Untitled session").strip()
+            source = str(row.get("source") or "unknown").strip() or "unknown"
+            last_active = row.get("last_active") or row.get("started_at") or 0
+            try:
+                status = "active" if float(last_active) >= cutoff else "idle"
+            except (TypeError, ValueError):
+                status = "idle"
+            sessions.append(
+                {
+                    "id": str(row.get("id") or ""),
+                    "title": title,
+                    "source": source,
+                    "status": status,
+                }
+            )
+        return sessions
+
+    def _get_db(self):
+        if self._db is not None:
+            return self._db
+        try:
+            from hermes_state import SessionDB
+        except Exception:
+            return None
+
+        hermes_home = Path(os.path.expanduser(os.getenv("HERMES_HOME", "~/.hermes")))
+        self._db = SessionDB(db_path=hermes_home / "state.db")
+        return self._db
 
 
 class InMemoryPinnedSessionStore:
@@ -149,7 +210,7 @@ async def set_binding(request: web.Request) -> web.Response:
 
 
 async def publish_session_event(app: web.Application, session_id: str, event: dict) -> None:
-    listeners = app["ws_clients"].get(session_id, set())
+    listeners = app[WS_CLIENTS_KEY].get(session_id, set())
     compressed = _compress_event(session_id, event)
     for ws in list(listeners):
         await ws.send_json(compressed)
@@ -188,7 +249,7 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
     await ws.prepare(request)
     buffered_chunks: list[str] = []
 
-    listeners = request.app["ws_clients"].setdefault(session_id, set())
+    listeners = request.app[WS_CLIENTS_KEY].setdefault(session_id, set())
     listeners.add(ws)
     await ws.send_json({"type": "assistant.bound", "payload": {"session_id": session_id}})
 
@@ -229,9 +290,17 @@ def create_app(
     app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
     app[VOICE_RUNTIME_KEY] = voice_runtime or BridgeVoiceRuntime()
     app[SESSION_RUNNER_KEY] = session_runner or GatewayPinnedSessionRunner(app)
-    app["ws_clients"] = {}
+    app[WS_CLIENTS_KEY] = {}
     app.router.add_get("/assistant/sessions", list_sessions)
     app.router.add_get("/assistant/session-binding", get_binding)
     app.router.add_post("/assistant/session-binding", set_binding)
     app.router.add_get("/assistant/ws", assistant_ws)
     return app
+
+
+def main() -> None:
+    web.run_app(create_app(session_provider=SessionDBSessionProvider()), host=HOST, port=PORT)
+
+
+if __name__ == "__main__":
+    main()

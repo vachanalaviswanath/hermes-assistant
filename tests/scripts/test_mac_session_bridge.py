@@ -13,6 +13,14 @@ class FakeSessionProvider:
         ]
 
 
+class FakeSessionDB:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def list_sessions_rich(self, limit=20):
+        return self._rows[:limit]
+
+
 class FakeVoiceRuntime:
     async def transcribe(self, audio_chunks):
         return "run the smoke test"
@@ -36,6 +44,43 @@ def test_publish_needs_attention_when_session_runner_fails():
         "type": "assistant.needs_attention",
         "payload": {"summary": "Pinned session unavailable", "session_id": "sess-main"},
     }
+
+
+def test_session_db_provider_formats_recent_sessions():
+    provider = bridge.SessionDBSessionProvider(
+        db=FakeSessionDB(
+            [
+                {
+                    "id": "sess-cli",
+                    "title": "Current coding thread",
+                    "source": "cli",
+                    "last_active": 2_000_000_000,
+                    "message_count": 12,
+                    "preview": "investigate the relay",
+                },
+                {
+                    "id": "sess-empty",
+                    "title": None,
+                    "source": "api_server",
+                    "last_active": 1_999_999_000,
+                    "message_count": 0,
+                    "preview": "",
+                },
+            ]
+        ),
+        now=lambda: 2_000_000_100,
+    )
+
+    sessions = provider.list_sessions()
+
+    assert sessions == [
+        {
+            "id": "sess-cli",
+            "title": "Current coding thread",
+            "source": "cli",
+            "status": "active",
+        }
+    ]
 
 
 class TestMacSessionBridgeHTTP(AioHTTPTestCase):
