@@ -31,6 +31,18 @@ final class BridgeClientTests: XCTestCase {
         }
     }
 
+    func testBridgeClientDecodesAssistantTranscriptEvent() throws {
+        let client = BridgeClient()
+        let data = Data(#"{"type":"assistant.transcript","payload":{"text":"run the smoke test","session_id":"sess-main"}}"#.utf8)
+
+        let event = try client.decodeEvent(from: data)
+
+        XCTAssertEqual(
+            event,
+            .transcript(text: "run the smoke test", sessionID: "sess-main")
+        )
+    }
+
     func testBridgeClientListSessionsDecodesSummaries() async throws {
         HTTPStubURLProtocol.requestHandler = { request in
             XCTAssertEqual(request.httpMethod, "GET")

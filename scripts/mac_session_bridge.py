@@ -35,6 +35,7 @@ WS_CLIENTS_KEY = web.AppKey("ws_clients", dict)
 
 HOST = os.getenv("HERMES_ASSISTANT_BRIDGE_HOST", os.getenv("APPLE_RELAY_HOST", "127.0.0.1"))
 PORT = int(os.getenv("HERMES_ASSISTANT_BRIDGE_PORT", "8766"))
+RUNNER_PROGRESS_HEARTBEAT_SECONDS = float(os.getenv("HERMES_ASSISTANT_RUNNER_PROGRESS_HEARTBEAT_SECONDS", "8"))
 logger = logging.getLogger("mac-session-bridge")
 
 
@@ -141,7 +142,7 @@ class BridgeVoiceRuntime:
         config = default_public_stt_gateway_config()
         config["stt_enabled"] = True
         self._config = build_stt_provider_config(config)
-        self._model = os.getenv("HERMES_SPEECH_STT_FAST_MODEL", "openai_whisper-tiny")
+        self._model = os.getenv("HERMES_SPEECH_STT_FAST_MODEL", "large-v3")
         self._transcribe_impl = transcribe_impl
         self._bootstrap_runner = bootstrap_runner or self._run_bootstrap_runner
         self._ready_check = ready_check or self._wait_for_runtime_ready
@@ -327,7 +328,34 @@ async def _handle_audio_commit(
             channels=channels,
         )
         logger.info("Assistant transcription completed session_id=%s chars=%s", session_id, len(transcript))
-        result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
+        logger.info("Assistant transcript session_id=%s text=%r", session_id, transcript)
+        await ws.send_json(
+            {
+                "type": "assistant.transcript",
+                "payload": {"text": transcript, "session_id": session_id},
+            }
+        )
+        runner_task = asyncio.create_task(app[SESSION_RUNNER_KEY].send_turn(session_id, transcript))
+        await ws.send_json(
+            {
+                "type": "assistant.progress",
+                "payload": {"summary": "Hermes is working on your request.", "session_id": session_id},
+            }
+        )
+        while True:
+            try:
+                result = await asyncio.wait_for(
+                    asyncio.shield(runner_task),
+                    timeout=RUNNER_PROGRESS_HEARTBEAT_SECONDS,
+                )
+                break
+            except asyncio.TimeoutError:
+                await ws.send_json(
+                    {
+                        "type": "assistant.progress",
+                        "payload": {"summary": "Hermes is still working...", "session_id": session_id},
+                    }
+                )
         logger.info("Assistant session runner completed session_id=%s", session_id)
         await ws.send_json(
             {

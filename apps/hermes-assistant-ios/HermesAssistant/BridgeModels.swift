@@ -13,6 +13,7 @@ enum BridgeAssistantEventDecodingError: Error, Equatable, Sendable {
 
 enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
     case progress(summary: String, sessionID: String)
+    case transcript(text: String, sessionID: String)
     case completed(summary: String, sessionID: String)
     case needsAttention(summary: String, sessionID: String)
 
@@ -23,6 +24,7 @@ enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
 
     private enum PayloadKeys: String, CodingKey {
         case summary
+        case text
         case sessionID = "session_id"
     }
 
@@ -36,6 +38,9 @@ enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
         switch type {
         case "assistant.transcribing":
             self = .progress(summary: "Transcribing", sessionID: sessionID)
+        case "assistant.transcript":
+            let text = try payload.decode(String.self, forKey: .text)
+            self = .transcript(text: text, sessionID: sessionID)
         case "assistant.progress", "assistant.tool":
             let summary = try payload.decode(String.self, forKey: .summary)
             self = .progress(summary: summary, sessionID: sessionID)

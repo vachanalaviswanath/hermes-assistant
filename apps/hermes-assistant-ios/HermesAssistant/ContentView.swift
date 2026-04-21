@@ -22,7 +22,7 @@ struct ContentView: View {
                         guard let sessionID = pinnedSessionStore.pinnedSessionID,
                               !trimmedBridgeURL.isEmpty,
                               let baseURL = URL(string: trimmedBridgeURL) else {
-                            deskAssistantViewModel.showNeedsAttention("Pin a desk session and set a valid bridge URL first.")
+                            deskAssistantViewModel.showMissingConfiguration()
                             return
                         }
                         Task {
@@ -135,16 +135,32 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsView(viewModel: viewModel)
+                SettingsView(viewModel: viewModel, deskAssistantViewModel: deskAssistantViewModel)
                     .environmentObject(settings)
             }
             .task {
                 viewModel.syncVoiceInteractionMode(from: settings)
                 viewModel.activateConversation(settings.conversationName)
                 viewModel.seedWelcomeIfNeeded()
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    bridgeBaseURLText: settings.assistantBridgeBaseURL
+                )
             }
             .onChange(of: settings.conversationName) { _, newValue in
                 viewModel.activateConversation(newValue)
+            }
+            .onChange(of: settings.assistantBridgeBaseURL) { _, newValue in
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    bridgeBaseURLText: newValue
+                )
+            }
+            .onChange(of: pinnedSessionStore.pinnedSessionID) { _, newValue in
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: newValue,
+                    bridgeBaseURLText: settings.assistantBridgeBaseURL
+                )
             }
             .onChange(of: settings.voiceInteractionMode) { _, _ in
                 viewModel.syncVoiceInteractionMode(from: settings)
@@ -167,10 +183,12 @@ struct ContentView: View {
 
 private struct SettingsView: View {
     @ObservedObject var viewModel: ChatViewModel
+    @ObservedObject var deskAssistantViewModel: DeskAssistantViewModel
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.dismiss) private var dismiss
     @State private var showingVoiceDebugLog = false
     @State private var showingVoiceHistory = false
+    @State private var showingDeskDebugLog = false
 
     var body: some View {
         NavigationStack {
@@ -338,6 +356,27 @@ private struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+
+                Section("Desk Voice Debug") {
+                    Button("Open Desk Voice Event Log") {
+                        showingDeskDebugLog = true
+                    }
+
+                    if let latest = deskAssistantViewModel.debugEvents.last {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(latest.phase)
+                                .font(.caption.weight(.semibold))
+                            Text(latest.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    } else {
+                        Text("No desk-mode events captured yet.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .navigationTitle("Settings")
             .toolbar {
@@ -347,6 +386,9 @@ private struct SettingsView: View {
             }
             .sheet(isPresented: $showingVoiceDebugLog) {
                 VoiceDebugLogView(events: viewModel.voiceDebugEvents)
+            }
+            .sheet(isPresented: $showingDeskDebugLog) {
+                DeskVoiceDebugLogView(events: deskAssistantViewModel.debugEvents)
             }
             .sheet(isPresented: $showingVoiceHistory) {
                 VoiceHistoryView(viewModel: viewModel)
@@ -452,6 +494,45 @@ private struct VoiceHistoryView: View {
                         }
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct DeskVoiceDebugLogView: View {
+    let events: [DeskAssistantViewModel.DebugEvent]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if events.isEmpty {
+                    Text("No desk-mode voice debug events yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(events.reversed())) { event in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(event.phase)
+                                    .font(.caption.weight(.semibold))
+                                Spacer()
+                                Text(event.timestamp, style: .time)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(event.detail)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            .navigationTitle("Desk Voice Log")
+            .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }

@@ -35,11 +35,11 @@ echo "→ STT provider: ${HERMES_SPEECH_STT_PROVIDER} @ ${HERMES_SPEECH_STT_BASE
 echo "→ TTS provider: ${HERMES_SPEECH_TTS_PROVIDER}" >&2
 
 if [ -x "$HERMES_RUNTIME_PROJECT/.venv/bin/python" ]; then
-  LAUNCH_CMD=("$HERMES_RUNTIME_PROJECT/.venv/bin/python" "scripts/apple_shortcut_relay.py")
+  LAUNCH_CMD=("$HERMES_RUNTIME_PROJECT/.venv/bin/python" "-m" "scripts.apple_shortcut_relay")
 elif command -v uv >/dev/null 2>&1; then
-  LAUNCH_CMD=(uv run --project "$HERMES_RUNTIME_PROJECT" python3 "scripts/apple_shortcut_relay.py")
+  LAUNCH_CMD=(uv run --project "$HERMES_RUNTIME_PROJECT" python3 -m scripts.apple_shortcut_relay)
 else
-  LAUNCH_CMD=(python3 "scripts/apple_shortcut_relay.py")
+  LAUNCH_CMD=(python3 -m scripts.apple_shortcut_relay)
 fi
 
 (

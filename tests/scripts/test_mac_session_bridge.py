@@ -252,11 +252,21 @@ class TestMacSessionBridgeVoice(AioHTTPTestCase):
         await ws.send_json({"type": "audio.commit", "payload": {}})
 
         transcribing = await ws.receive_json()
+        transcript = await ws.receive_json()
+        progress = await ws.receive_json()
         completed = await ws.receive_json()
 
         assert transcribing == {
             "type": "assistant.transcribing",
             "payload": {"session_id": "sess-main"},
+        }
+        assert transcript == {
+            "type": "assistant.transcript",
+            "payload": {"text": "run the smoke test", "session_id": "sess-main"},
+        }
+        assert progress == {
+            "type": "assistant.progress",
+            "payload": {"summary": "Hermes is working on your request.", "session_id": "sess-main"},
         }
         assert completed == {
             "type": "assistant.completed",

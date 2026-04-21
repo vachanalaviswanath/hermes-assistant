@@ -22,7 +22,7 @@ fi
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 ARGMAX_REPO_URL="${ARGMAX_REPO_URL:-https://github.com/argmaxinc/argmax-oss-swift.git}"
 INSTALL_DIR="${ARGMAX_INSTALL_DIR:-$HERMES_HOME/argmax-oss-swift}"
-MODEL="${ARGMAX_MODEL:-tiny}"
+MODEL="${ARGMAX_MODEL:-large-v3}"
 HOST="${ARGMAX_HOST:-127.0.0.1}"
 PORT="${ARGMAX_PORT:-50060}"
 LOG_PATH="${ARGMAX_LOG_PATH:-$HERMES_HOME/logs/argmax-local-stt.log}"
@@ -38,7 +38,7 @@ Usage: bootstrap_argmax_local_stt_macos.sh [options]
 
 Options:
   --install-dir PATH       Clone/update Argmax OSS into PATH
-  --model NAME             Model passed to argmax-cli serve (default: tiny)
+  --model NAME             Model passed to argmax-cli serve (default: large-v3)
   --host HOST              Bind host for local server (default: 127.0.0.1)
   --port PORT              Bind port for local server (default: 50060)
   --log-path PATH          Write server logs to PATH
