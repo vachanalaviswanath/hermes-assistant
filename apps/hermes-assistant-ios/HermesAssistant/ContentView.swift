@@ -5,27 +5,66 @@ struct ContentView: View {
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = ChatViewModel()
+    @StateObject private var pinnedSessionStore = PinnedSessionStore()
+    @StateObject private var deskAssistantViewModel = DeskAssistantViewModel()
     @State private var showingSettings = false
-    @State private var showingOperatorHub = false
+    @State private var selectedSurface = 0
     @FocusState private var isDraftFieldFocused: Bool
 
     var body: some View {
         NavigationStack {
-            ShellHomeView(
-                viewModel: viewModel,
-                draftFieldFocused: $isDraftFieldFocused,
-                openSettings: {
-                    showingSettings = true
-                },
-                openOperatorHub: {
-                    showingOperatorHub = true
-                }
-            )
+            TabView(selection: $selectedSurface) {
+                DeskModeView(
+                    viewModel: deskAssistantViewModel,
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    holdToTalkStarted: {
+                        let trimmedBridgeURL = settings.assistantBridgeBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard let sessionID = pinnedSessionStore.pinnedSessionID,
+                              !trimmedBridgeURL.isEmpty,
+                              let baseURL = URL(string: trimmedBridgeURL) else {
+                            deskAssistantViewModel.showMissingConfiguration()
+                            return
+                        }
+                        Task {
+                            await deskAssistantViewModel.startVoiceTurn(baseURL: baseURL, sessionID: sessionID)
+                        }
+                    },
+                    holdToTalkEnded: {
+                        Task {
+                            await deskAssistantViewModel.finishVoiceTurn()
+                        }
+                    }
+                )
+                .tag(0)
+
+                ShellHomeView(
+                    viewModel: viewModel,
+                    draftFieldFocused: $isDraftFieldFocused,
+                    openSettings: {
+                        showingSettings = true
+                    },
+                    openOperatorHub: {
+                        selectedSurface = 2
+                    }
+                )
+                .tag(1)
+
+                OperatorHubView(
+                    viewModel: viewModel,
+                    onDone: {
+                        selectedSurface = 0
+                    }
+                )
+                    .environmentObject(settings)
+                    .environmentObject(pinnedSessionStore)
+                    .tag(2)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .navigationTitle("Hermes")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        showingOperatorHub = true
+                        selectedSurface = 2
                     } label: {
                         Image(systemName: "sidebar.left")
                     }
@@ -96,20 +135,32 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $showingSettings) {
-                SettingsView(viewModel: viewModel)
-                    .environmentObject(settings)
-            }
-            .sheet(isPresented: $showingOperatorHub) {
-                OperatorHubView(viewModel: viewModel)
+                SettingsView(viewModel: viewModel, deskAssistantViewModel: deskAssistantViewModel)
                     .environmentObject(settings)
             }
             .task {
                 viewModel.syncVoiceInteractionMode(from: settings)
                 viewModel.activateConversation(settings.conversationName)
                 viewModel.seedWelcomeIfNeeded()
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    bridgeBaseURLText: settings.assistantBridgeBaseURL
+                )
             }
             .onChange(of: settings.conversationName) { _, newValue in
                 viewModel.activateConversation(newValue)
+            }
+            .onChange(of: settings.assistantBridgeBaseURL) { _, newValue in
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    bridgeBaseURLText: newValue
+                )
+            }
+            .onChange(of: pinnedSessionStore.pinnedSessionID) { _, newValue in
+                deskAssistantViewModel.reconcileConfigurationState(
+                    pinnedSessionID: newValue,
+                    bridgeBaseURLText: settings.assistantBridgeBaseURL
+                )
             }
             .onChange(of: settings.voiceInteractionMode) { _, _ in
                 viewModel.syncVoiceInteractionMode(from: settings)
@@ -126,27 +177,24 @@ struct ContentView: View {
                     isDraftFieldFocused = false
                 }
             }
-            .onChange(of: showingOperatorHub) { _, isShowing in
-                if isShowing {
-                    isDraftFieldFocused = false
-                }
-            }
         }
     }
 }
 
 private struct SettingsView: View {
     @ObservedObject var viewModel: ChatViewModel
+    @ObservedObject var deskAssistantViewModel: DeskAssistantViewModel
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.dismiss) private var dismiss
     @State private var showingVoiceDebugLog = false
     @State private var showingVoiceHistory = false
+    @State private var showingDeskDebugLog = false
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Hermes API") {
-                    TextField("Hermes Gateway URL", text: $settings.relayBaseURL)
+                Section("Hermes Mac") {
+                    TextField("Mac Base URL", text: $settings.relayBaseURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField("Bearer Token (Optional)", text: $settings.relayBearerToken)
@@ -157,6 +205,9 @@ private struct SettingsView: View {
                         .autocorrectionDisabled()
 
                     Text("This iPhone app keeps its own local chat history and conversation name while talking to the Hermes mobile gateway as a companion shell.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("Desk mode, operator reads, and pinned-session voice all use this Mac URL in V1.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -180,6 +231,7 @@ private struct SettingsView: View {
                             .font(.footnote)
                             .foregroundStyle(.orange)
                     }
+
                 }
 
                 Section("Behavior") {
@@ -304,6 +356,27 @@ private struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+
+                Section("Desk Voice Debug") {
+                    Button("Open Desk Voice Event Log") {
+                        showingDeskDebugLog = true
+                    }
+
+                    if let latest = deskAssistantViewModel.debugEvents.last {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(latest.phase)
+                                .font(.caption.weight(.semibold))
+                            Text(latest.detail)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                        }
+                    } else {
+                        Text("No desk-mode events captured yet.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             .navigationTitle("Settings")
             .toolbar {
@@ -313,6 +386,9 @@ private struct SettingsView: View {
             }
             .sheet(isPresented: $showingVoiceDebugLog) {
                 VoiceDebugLogView(events: viewModel.voiceDebugEvents)
+            }
+            .sheet(isPresented: $showingDeskDebugLog) {
+                DeskVoiceDebugLogView(events: deskAssistantViewModel.debugEvents)
             }
             .sheet(isPresented: $showingVoiceHistory) {
                 VoiceHistoryView(viewModel: viewModel)
@@ -418,6 +494,45 @@ private struct VoiceHistoryView: View {
                         }
                     }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct DeskVoiceDebugLogView: View {
+    let events: [DeskAssistantViewModel.DebugEvent]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if events.isEmpty {
+                    Text("No desk-mode voice debug events yet.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(events.reversed())) { event in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(event.phase)
+                                    .font(.caption.weight(.semibold))
+                                Spacer()
+                                Text(event.timestamp, style: .time)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(event.detail)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
+            }
+            .navigationTitle("Desk Voice Log")
+            .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct OperatorHubView: View {
     @ObservedObject var viewModel: ChatViewModel
+    let onDone: (() -> Void)?
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.dismiss) private var dismiss
     @State private var localSessionSearchText: String = ""
@@ -42,6 +43,8 @@ struct OperatorHubView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
+
+                DeskSessionSection(assistantBridgeBaseURL: settings.relayBaseURL)
 
                 Section("Remote Hermes") {
                     if let remoteError = snapshot.remoteErrorText {
@@ -198,7 +201,7 @@ struct OperatorHubView: View {
                             Button {
                                 settings.conversationName = summary.name
                                 viewModel.activateConversation(summary.name)
-                                dismiss()
+                                closeOperatorHub()
                             } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack {
@@ -239,12 +242,12 @@ struct OperatorHubView: View {
             .navigationTitle("Operator Hub")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { closeOperatorHub() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         viewModel.startNewConversation(settings: settings)
-                        dismiss()
+                        closeOperatorHub()
                     } label: {
                         Label("New", systemImage: "square.and.pencil")
                     }
@@ -373,6 +376,136 @@ struct OperatorHubView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+
+    private func closeOperatorHub() {
+        if let onDone {
+            onDone()
+        } else {
+            dismiss()
+        }
+    }
+}
+
+private struct DeskSessionSection: View {
+    let assistantBridgeBaseURL: String
+
+    @EnvironmentObject private var pinnedSessionStore: PinnedSessionStore
+    @State private var isRefreshingBridgeSessions = false
+    @State private var bindingBridgeSessionID: String?
+    @State private var bridgeSessionsErrorText: String?
+
+    var body: some View {
+        Section("Desk Session") {
+            if let bridgeBaseURL {
+                Text("Bridge: \(bridgeBaseURL.absoluteString)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Set a valid assistant bridge URL before loading desk sessions.")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+
+            if let bridgeSessionsErrorText {
+                Text(bridgeSessionsErrorText)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+
+            HStack {
+                Button {
+                    Task { await refreshBridgeSessions() }
+                } label: {
+                    if isRefreshingBridgeSessions {
+                        Label("Refreshing…", systemImage: "arrow.clockwise")
+                    } else {
+                        Label("Refresh Sessions", systemImage: "arrow.clockwise")
+                    }
+                }
+                .disabled(isRefreshingBridgeSessions || bridgeBaseURL == nil)
+
+                if let pinnedSessionID = pinnedSessionStore.pinnedSessionID {
+                    Text("Pinned: \(pinnedSessionID)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if bridgeBaseURL == nil || pinnedSessionStore.availableSessions.isEmpty {
+                Text("No bridge sessions discovered yet.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(pinnedSessionStore.availableSessions) { session in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(session.title)
+                                .font(.headline)
+                            HStack(spacing: 8) {
+                                Text(session.source)
+                                Text(session.status)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Button {
+                            Task { await bindBridgeSession(sessionID: session.id) }
+                        } label: {
+                            if bindingBridgeSessionID == session.id {
+                                Text("Pinning…")
+                            } else {
+                                Text(pinnedSessionStore.pinnedSessionID == session.id ? "Pinned" : "Pin")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(
+                            bridgeBaseURL == nil ||
+                            bindingBridgeSessionID != nil ||
+                            pinnedSessionStore.pinnedSessionID == session.id
+                        )
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .task(id: assistantBridgeBaseURL) {
+            await refreshBridgeSessions()
+        }
+    }
+
+    private var bridgeBaseURL: URL? {
+        let trimmed = assistantBridgeBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return URL(string: trimmed)
+    }
+
+    private func refreshBridgeSessions() async {
+        guard let bridgeBaseURL else { return }
+        isRefreshingBridgeSessions = true
+        defer { isRefreshingBridgeSessions = false }
+
+        do {
+            try await pinnedSessionStore.refreshSessions(baseURL: bridgeBaseURL)
+            bridgeSessionsErrorText = nil
+        } catch {
+            bridgeSessionsErrorText = error.localizedDescription
+        }
+    }
+
+    private func bindBridgeSession(sessionID: String) async {
+        guard let bridgeBaseURL else { return }
+        bindingBridgeSessionID = sessionID
+        defer { bindingBridgeSessionID = nil }
+
+        do {
+            try await pinnedSessionStore.bind(sessionID: sessionID, baseURL: bridgeBaseURL)
+            bridgeSessionsErrorText = nil
+        } catch {
+            bridgeSessionsErrorText = error.localizedDescription
+        }
     }
 }
 

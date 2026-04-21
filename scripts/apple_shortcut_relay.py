@@ -55,6 +55,7 @@ import json
 import logging
 import os
 import re
+import sys
 import time
 import uuid
 from collections import Counter
@@ -75,6 +76,13 @@ from gateway.platforms.base import BasePlatformAdapter, MessageEvent, MessageTyp
 from gateway.session import SessionSource
 from scripts.unified_speech_gateway import get_unified_speech_gateway, register_unified_speech_gateway_routes
 from tools.send_message_tool import send_message_tool
+
+if __name__ == "__main__":
+    # When launched as a script, expose the live module under its package path too.
+    # The embedded bridge helpers import `scripts.apple_shortcut_relay`, and without
+    # this alias Python would create a second module object with different AppKey
+    # instances, breaking shared aiohttp application state.
+    sys.modules.setdefault("scripts.apple_shortcut_relay", sys.modules[__name__])
 
 HERMES_HOME = os.path.expanduser(os.getenv("HERMES_HOME", "~/.hermes"))
 load_dotenv(os.path.join(HERMES_HOME, ".env"), override=False)
@@ -1342,6 +1350,8 @@ async def _on_cleanup(app: web.Application) -> None:
 
 
 def create_app() -> web.Application:
+    from scripts.mac_session_bridge import SessionDBSessionProvider, register_bridge_routes
+
     app = web.Application()
     app[_BACKGROUND_TASKS_KEY] = set()
     app[_CONVERSATION_STATUS_KEY] = {}
@@ -1363,6 +1373,10 @@ def create_app() -> web.Application:
         web.get("/gateway/mobile/runs/{run_id}/events", mobile_gateway_run_events),
         web.post("/shortcut", shortcut),
     ])
+    register_bridge_routes(
+        app,
+        session_provider=SessionDBSessionProvider(),
+    )
     register_unified_speech_gateway_routes(app, authorize=_is_authorized)
     app.on_cleanup.append(_on_cleanup)
     return app

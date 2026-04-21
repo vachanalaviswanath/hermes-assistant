@@ -22,7 +22,7 @@ fi
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 ARGMAX_REPO_URL="${ARGMAX_REPO_URL:-https://github.com/argmaxinc/argmax-oss-swift.git}"
 INSTALL_DIR="${ARGMAX_INSTALL_DIR:-$HERMES_HOME/argmax-oss-swift}"
-MODEL="${ARGMAX_MODEL:-tiny}"
+MODEL="${ARGMAX_MODEL:-large-v3}"
 HOST="${ARGMAX_HOST:-127.0.0.1}"
 PORT="${ARGMAX_PORT:-50060}"
 LOG_PATH="${ARGMAX_LOG_PATH:-$HERMES_HOME/logs/argmax-local-stt.log}"
@@ -30,6 +30,7 @@ PID_PATH="${ARGMAX_PID_PATH:-$HERMES_HOME/argmax-local-stt.pid}"
 DOWNLOAD_MODEL=true
 START_SERVER=true
 UPDATE_REPO=true
+BINARY_PATH=""
 
 usage() {
     cat <<EOF
@@ -37,7 +38,7 @@ Usage: bootstrap_argmax_local_stt_macos.sh [options]
 
 Options:
   --install-dir PATH       Clone/update Argmax OSS into PATH
-  --model NAME             Model passed to argmax-cli serve (default: tiny)
+  --model NAME             Model passed to argmax-cli serve (default: large-v3)
   --host HOST              Bind host for local server (default: 127.0.0.1)
   --port PORT              Bind port for local server (default: 50060)
   --log-path PATH          Write server logs to PATH
@@ -73,6 +74,20 @@ export HERMES_SPEECH_STT_REFINED_MODEL=${MODEL}
 export HERMES_SPEECH_STT_API_KEY=local
 export HERMES_SPEECH_STT_BOOTSTRAP_SCRIPT=scripts/bootstrap_argmax_local_stt_macos.sh
 EOF
+}
+
+resolve_binary_path() {
+    if [ -x "$INSTALL_DIR/.build/release/argmax-cli" ]; then
+        BINARY_PATH="$INSTALL_DIR/.build/release/argmax-cli"
+        return 0
+    fi
+
+    if [ -x "$INSTALL_DIR/.build/arm64-apple-macosx/release/argmax-cli" ]; then
+        BINARY_PATH="$INSTALL_DIR/.build/arm64-apple-macosx/release/argmax-cli"
+        return 0
+    fi
+
+    return 1
 }
 
 while [ $# -gt 0 ]; do
@@ -161,9 +176,17 @@ else
     warn "Skipping model download. Ensure the chosen model is already available to argmax-cli."
 fi
 
-log "Building local server support"
-make -C "$INSTALL_DIR" build-local-server
-ok "Argmax OSS local server build completed"
+if resolve_binary_path; then
+    ok "Reusing existing Argmax CLI binary at $BINARY_PATH"
+else
+    log "Building local server support"
+    make -C "$INSTALL_DIR" build-local-server
+    resolve_binary_path || {
+        echo "Argmax CLI binary was not produced by build-local-server" >&2
+        exit 1
+    }
+    ok "Argmax OSS local server build completed"
+fi
 
 if [ "$START_SERVER" != true ]; then
     print_env
@@ -182,7 +205,7 @@ fi
 log "Starting Argmax OSS local server on http://${HOST}:${PORT}/v1"
 (
     cd "$INSTALL_DIR"
-    nohup env BUILD_ALL=1 swift run argmax-cli serve --host "$HOST" --port "$PORT" --model "$MODEL" \
+    nohup env BUILD_ALL=1 "$BINARY_PATH" serve --host "$HOST" --port "$PORT" --model "$MODEL" \
         > "$LOG_PATH" 2>&1 &
     echo $! > "$PID_PATH"
 )

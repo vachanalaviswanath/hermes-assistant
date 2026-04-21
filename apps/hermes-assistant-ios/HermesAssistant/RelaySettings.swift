@@ -212,6 +212,7 @@ final class RelaySettings: ObservableObject {
     static let speechPrimaryPathUnifiedGatewayMigrationKey = "speechPrimaryPathUnifiedGatewayMigrationV1"
 
     @AppStorage("relayBaseURL") var relayBaseURL: String = HermesEnvironment.defaultRelayBaseURL
+    @AppStorage("assistantBridgeBaseURL") private var assistantBridgeBaseURLStorage: String = ""
     @Published private var relayBearerTokenStorage: String = ""
     @AppStorage("conversationName") var conversationName: String = "ios-app-hermes"
     @AppStorage("responseMode") var responseMode: String = "auto"
@@ -256,6 +257,20 @@ final class RelaySettings: ObservableObject {
         HermesEnvironment.isLoopbackBaseURL(relayBaseURL)
     }
 
+    var assistantBridgeBaseURL: String {
+        get {
+            let trimmedOverride = assistantBridgeBaseURLStorage.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmedOverride.isEmpty ? relayBaseURL : trimmedOverride
+        }
+        set {
+            assistantBridgeBaseURLStorage = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    var assistantBridgeURLLooksLocalhost: Bool {
+        HermesEnvironment.isLoopbackBaseURL(assistantBridgeBaseURL)
+    }
+
     var selectedVoiceInputBackend: VoiceInputBackend {
         get { VoiceInputBackend(rawValue: voiceInputBackend) ?? .native }
         set { voiceInputBackend = newValue.rawValue }
@@ -292,6 +307,7 @@ final class RelaySettings: ObservableObject {
 
     func applyEndpoint(_ endpoint: RelayEndpoint) {
         relayBaseURL = endpoint.url
+        assistantBridgeBaseURL = endpoint.url
     }
 
     private func migrateStoredConnectionSettingsIfNeeded() {
@@ -314,6 +330,14 @@ final class RelaySettings: ObservableObject {
         if let migratedBaseURL = HermesEnvironment.migratedMobileGatewayBaseURL(from: relayBaseURL),
            migratedBaseURL != relayBaseURL {
             relayBaseURL = migratedBaseURL
+        }
+
+        if let migratedAssistantBridgeBaseURL = HermesEnvironment.migratedAssistantBridgeBaseURL(
+            from: assistantBridgeBaseURLStorage,
+            relayBaseURL: relayBaseURL
+        ),
+           migratedAssistantBridgeBaseURL != assistantBridgeBaseURLStorage {
+            assistantBridgeBaseURL = migratedAssistantBridgeBaseURL
         }
 
         let trimmedGatewayBaseURL = speechGatewayBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)

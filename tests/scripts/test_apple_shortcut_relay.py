@@ -250,6 +250,27 @@ class TestAppleShortcutRelayHTTP(AioHTTPTestCase):
         data = await response.json()
         assert "response_mode" in data["error"]
 
+    async def test_relay_exposes_assistant_sessions_route(self):
+        response = await self.client.request(
+            "GET",
+            "/assistant/sessions",
+            headers={"Authorization": "Bearer test-relay-key"},
+        )
+
+        assert response.status == 200
+        payload = await response.json()
+        assert "sessions" in payload
+
+    async def test_relay_assistant_ws_requires_session_id(self):
+        response = await self.client.request(
+            "GET",
+            "/assistant/ws",
+            headers={"Authorization": "Bearer test-relay-key"},
+        )
+
+        assert response.status == 400
+        assert await response.json() == {"error": "session_id is required"}
+
 
 class TestAppleShortcutRelayHTTPNoAuth(AioHTTPTestCase):
     async def get_application(self):

@@ -2,6 +2,7 @@
 set -euo pipefail
 
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
+HERMES_RUNTIME_PROJECT="${HERMES_RUNTIME_PROJECT:-$HERMES_HOME/hermes-agent}"
 HOST="${APPLE_RELAY_HOST:-127.0.0.1}"
 PORT="${APPLE_RELAY_PORT:-8756}"
 RELAY_LOG_PATH="${APPLE_RELAY_LOG_PATH:-$HERMES_HOME/logs/unified-speech-gateway-dev.log}"
@@ -33,9 +34,17 @@ echo "→ Auth required: ${APPLE_RELAY_REQUIRE_AUTH}" >&2
 echo "→ STT provider: ${HERMES_SPEECH_STT_PROVIDER} @ ${HERMES_SPEECH_STT_BASE_URL}" >&2
 echo "→ TTS provider: ${HERMES_SPEECH_TTS_PROVIDER}" >&2
 
+if [ -x "$HERMES_RUNTIME_PROJECT/.venv/bin/python" ]; then
+  LAUNCH_CMD=("$HERMES_RUNTIME_PROJECT/.venv/bin/python" "-m" "scripts.apple_shortcut_relay")
+elif command -v uv >/dev/null 2>&1; then
+  LAUNCH_CMD=(uv run --project "$HERMES_RUNTIME_PROJECT" python3 -m scripts.apple_shortcut_relay)
+else
+  LAUNCH_CMD=(python3 -m scripts.apple_shortcut_relay)
+fi
+
 (
   cd "$(dirname "$0")/.."
-  nohup env PYTHONPATH=. python3 scripts/apple_shortcut_relay.py >"$RELAY_LOG_PATH" 2>&1 &
+  nohup env PYTHONPATH=. "${LAUNCH_CMD[@]}" >"$RELAY_LOG_PATH" 2>&1 &
   echo $! > "$PID_PATH"
 )
 
