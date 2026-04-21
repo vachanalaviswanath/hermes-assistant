@@ -6,27 +6,46 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = ChatViewModel()
     @StateObject private var pinnedSessionStore = PinnedSessionStore()
+    @StateObject private var deskAssistantViewModel = DeskAssistantViewModel()
     @State private var showingSettings = false
-    @State private var showingOperatorHub = false
+    @State private var selectedSurface = 0
     @FocusState private var isDraftFieldFocused: Bool
 
     var body: some View {
         NavigationStack {
-            ShellHomeView(
-                viewModel: viewModel,
-                draftFieldFocused: $isDraftFieldFocused,
-                openSettings: {
-                    showingSettings = true
-                },
-                openOperatorHub: {
-                    showingOperatorHub = true
-                }
-            )
+            TabView(selection: $selectedSurface) {
+                DeskModeView(
+                    viewModel: deskAssistantViewModel,
+                    pinnedSessionID: pinnedSessionStore.pinnedSessionID,
+                    holdToTalkAction: {
+                        Task { await viewModel.handleAssistantPrimaryAction(settings: settings) }
+                    }
+                )
+                .tag(0)
+
+                ShellHomeView(
+                    viewModel: viewModel,
+                    draftFieldFocused: $isDraftFieldFocused,
+                    openSettings: {
+                        showingSettings = true
+                    },
+                    openOperatorHub: {
+                        selectedSurface = 2
+                    }
+                )
+                .tag(1)
+
+                OperatorHubView(viewModel: viewModel)
+                    .environmentObject(settings)
+                    .environmentObject(pinnedSessionStore)
+                    .tag(2)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .navigationTitle("Hermes")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        showingOperatorHub = true
+                        selectedSurface = 2
                     } label: {
                         Image(systemName: "sidebar.left")
                     }
@@ -100,11 +119,6 @@ struct ContentView: View {
                 SettingsView(viewModel: viewModel)
                     .environmentObject(settings)
             }
-            .sheet(isPresented: $showingOperatorHub) {
-                OperatorHubView(viewModel: viewModel)
-                    .environmentObject(settings)
-                    .environmentObject(pinnedSessionStore)
-            }
             .task {
                 viewModel.syncVoiceInteractionMode(from: settings)
                 viewModel.activateConversation(settings.conversationName)
@@ -124,11 +138,6 @@ struct ContentView: View {
                 Task { await viewModel.resumePendingReplyPolling(settings: settings) }
             }
             .onChange(of: showingSettings) { _, isShowing in
-                if isShowing {
-                    isDraftFieldFocused = false
-                }
-            }
-            .onChange(of: showingOperatorHub) { _, isShowing in
                 if isShowing {
                     isDraftFieldFocused = false
                 }

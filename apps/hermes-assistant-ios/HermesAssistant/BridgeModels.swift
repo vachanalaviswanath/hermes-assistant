@@ -12,6 +12,7 @@ enum BridgeAssistantEventDecodingError: Error, Equatable, Sendable {
 }
 
 enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
+    case progress(summary: String, sessionID: String)
     case completed(summary: String, sessionID: String)
 
     private enum CodingKeys: String, CodingKey {
@@ -28,13 +29,17 @@ enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let type = try container.decode(String.self, forKey: .type)
 
-        guard type == "assistant.completed" else {
-            throw BridgeAssistantEventDecodingError.unsupportedEvent(type)
-        }
-
         let payload = try container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .payload)
         let summary = try payload.decode(String.self, forKey: .summary)
         let sessionID = try payload.decode(String.self, forKey: .sessionID)
-        self = .completed(summary: summary, sessionID: sessionID)
+
+        switch type {
+        case "assistant.progress", "assistant.tool":
+            self = .progress(summary: summary, sessionID: sessionID)
+        case "assistant.completed":
+            self = .completed(summary: summary, sessionID: sessionID)
+        default:
+            throw BridgeAssistantEventDecodingError.unsupportedEvent(type)
+        }
     }
 }

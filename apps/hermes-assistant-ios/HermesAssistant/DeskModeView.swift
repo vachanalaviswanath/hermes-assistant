@@ -2,25 +2,58 @@ import SwiftUI
 
 struct DeskModeView: View {
     @ObservedObject var viewModel: DeskAssistantViewModel
+    let pinnedSessionID: String?
     private let holdToTalkAction: (() -> Void)?
 
-    init(viewModel: DeskAssistantViewModel, holdToTalkAction: (() -> Void)? = nil) {
+    init(
+        viewModel: DeskAssistantViewModel,
+        pinnedSessionID: String? = nil,
+        holdToTalkAction: (() -> Void)? = nil
+    ) {
         self.viewModel = viewModel
+        self.pinnedSessionID = pinnedSessionID
         self.holdToTalkAction = holdToTalkAction
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Hermes")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+        VStack(spacing: 24) {
+            if let pinnedSessionID {
+                Text("Pinned Session: \(pinnedSessionID)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
-            Text(viewModel.statusLabel)
-                .font(.headline)
+            Spacer()
+
+            Circle()
+                .fill(.blue.gradient)
+                .frame(width: 132, height: 132)
+                .overlay(
+                    Text("H")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(.white)
+                )
+
+            VStack(spacing: 8) {
+                Text("Hermes")
+                    .font(.largeTitle.bold())
+                Text(viewModel.statusLabel)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if let liveSummaryText = viewModel.liveSummaryText {
+                Text(liveSummaryText)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
 
             if let completionCardText = viewModel.completionCardText {
                 Text(completionCardText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                     .padding()
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
@@ -28,10 +61,16 @@ struct DeskModeView: View {
             Button("Hold to Talk") {
                 holdToTalkAction?()
             }
-                .buttonStyle(.borderedProminent)
-                .disabled(holdToTalkAction == nil)
+            .buttonStyle(.borderedProminent)
+            .disabled(holdToTalkAction == nil)
+
+            Text("Swipe for Chat or Hub")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

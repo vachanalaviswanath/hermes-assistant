@@ -11,4 +11,14 @@ final class DeskAssistantViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.statusLabel, "Done")
         XCTAssertEqual(viewModel.completionCardText, "Smoke test passed")
     }
+
+    func testProgressEventKeepsDeskModeSparseButLegible() {
+        let viewModel = DeskAssistantViewModel()
+
+        viewModel.handle(.progress(summary: "Checking the repo and running validation", sessionID: "sess-main"))
+
+        XCTAssertEqual(viewModel.statusLabel, "Working")
+        XCTAssertEqual(viewModel.liveSummaryText, "Checking the repo and running validation")
+        XCTAssertNil(viewModel.transcriptPreviewText)
+    }
 }
