@@ -2,69 +2,90 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make the docked Hermes desk assistant work end to end with one phone-facing Mac base URL and a reliable hold-to-talk flow.
+**Goal:** Reach a `V1` desk assistant where the iPhone uses one Mac base URL on `8756`, the separate `8766` runtime is no longer required, sessions/dashboard refresh reliably, and hold-to-talk either succeeds or fails with clear assistant-readable states.
 
-**Architecture:** Fold the current bridge routes into the existing relay/gateway service on `8756`, keep the Mac-side modules internally separated, and hide the current local STT dependency behind the unified service so the iPhone no longer depends on a second visible assistant URL or a manually started STT sidecar. On iOS, converge configuration toward one canonical Mac URL while preserving a debug override during migration.
+**Architecture:** Keep `apple_shortcut_relay.py` as the only phone-facing Mac service and absorb the remaining bridge/runtime responsibilities into it. Preserve bridge logic as internal modules where useful, but retire `8766` as a required runtime surface. Treat warmup and observability as part of the product contract, not as implementation leftovers.
 
-**Tech Stack:** SwiftUI, XCTest, aiohttp, pytest, Hermes relay/gateway runtime, Mac-local Argmax STT bootstrap script, checked-in Xcode project
+**Tech Stack:** SwiftUI, XCTest, aiohttp, pytest, Hermes relay/gateway runtime, managed Argmax STT bootstrap, Xcode device debugging, computer-use/Xcode MCP tooling when available
 
 ---
 
+## Current State Snapshot
+
+Already landed in the execution worktree:
+
+- `/assistant/*` routes are mounted on the relay service at `8756`
+- the iPhone setup is converging toward one Mac base URL
+- managed STT bootstrap exists behind the unified service
+- stale Wi-Fi endpoint migration to `MacBook-Pro.local` exists
+- Python relay/bridge tests and full iOS tests were green at the last verification point
+
+Still not true enough for V1:
+
+- the separate `8766` runtime is still running
+- first-use STT warmup is functionally wired but not yet clearly surfaced as a user-facing desk state
+- refresh/discovery and voice debugging still rely too much on inference rather than explicit logs
+- no self-driven physical iPhone UI MCP is visible in this session, so real-device E2E remains log/debug assisted rather than fully autonomous
+
 ## File Structure
-
-### Create
-
-- `docs/superpowers/specs/2026-04-21-hermes-desk-assistant-v1-unification-design.md`
-  - approved design reference for this plan
 
 ### Modify
 
 - `scripts/apple_shortcut_relay.py`
-  - host unified assistant routes on the relay service and expose session discovery/binding/voice streaming on the same Mac base URL
+  - become the sole phone-facing assistant service and own `/assistant/*` route registration, warmup logging, and assistant-facing error normalization
 - `scripts/mac_session_bridge.py`
-  - reduce to bridge module primitives that can be embedded inside the relay service and add managed STT bootstrap behavior
+  - remain an internal helper module only; no longer treated as a separately required runtime surface
+- `scripts/start_unified_speech_gateway_dev.sh`
+  - remain the one Mac launch path for the phone-facing service
+- `scripts/start_mac_session_bridge_dev.sh`
+  - demote/remove from the normal V1 runtime path
+- `scripts/bootstrap_argmax_local_stt_macos.sh`
+  - keep warmup/startup fast after first bootstrap and emit useful startup evidence
 - `tests/scripts/test_apple_shortcut_relay.py`
-  - add regression coverage for unified assistant routes and voice/bootstrap behavior through the relay app
+  - add regression coverage for the unified `/assistant/*` contract and assistant-readable warmup/failure states
 - `tests/scripts/test_mac_session_bridge.py`
-  - keep bridge module coverage aligned with the extracted helpers
+  - keep internal bridge helper behavior covered, especially STT bootstrap and normalized error mapping
 - `apps/hermes-assistant-ios/HermesAssistant/RelaySettings.swift`
-  - converge normal setup toward one Mac base URL while keeping any split bridge URL as an advanced/debug override
+  - finish single-base-URL behavior and stale-config migration
 - `apps/hermes-assistant-ios/HermesAssistant/ContentView.swift`
-  - simplify user-visible setup copy and stop presenting the bridge URL as a required normal-user field
+  - surface the single-URL setup story and clearer desk-mode warmup/error messaging
 - `apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift`
-  - route desk session reads through the canonical Mac base URL by default
+  - ensure refresh actions and desk session reads use the same canonical Mac base URL
+- `apps/hermes-assistant-ios/HermesAssistant/DeskAssistantViewModel.swift`
+  - add explicit warmup/transcribing/attention state handling that matches V1 behavior
 - `apps/hermes-assistant-ios/HermesAssistant/BridgeClient.swift`
-  - default bridge operations to the canonical base URL contract
+  - keep bridge transport pointed at the unified `8756` service
 - `apps/hermes-assistant-ios/HermesAssistantTests/ChatViewModelTests.swift`
-  - cover settings migration and single-base-URL behavior
+  - cover stale endpoint migration and single-base-URL behavior
+- `apps/hermes-assistant-ios/HermesAssistantTests/DeskAssistantViewModelTests.swift`
+  - cover warmup and assistant-readable voice failure states
 - `apps/hermes-assistant-ios/README.md`
-  - document the unified Mac service setup
+  - document `8756` as the only required phone-facing endpoint
 - `apps/hermes-assistant-ios/docs/current-state-architecture.md`
-  - update the runtime contract description
+  - document the unified runtime, warmup, and observability story
 
-## Task 1: Unify Assistant Routes Onto The Relay Service
+## Task 1: Retire 8766 As A Required Runtime Surface
 
 **Files:**
 - Modify: `scripts/apple_shortcut_relay.py`
 - Modify: `scripts/mac_session_bridge.py`
-- Modify: `tests/scripts/test_apple_shortcut_relay.py`
-- Modify: `tests/scripts/test_mac_session_bridge.py`
+- Modify: `scripts/start_unified_speech_gateway_dev.sh`
+- Modify: `scripts/start_mac_session_bridge_dev.sh`
+- Test: `tests/scripts/test_apple_shortcut_relay.py`
 
-- [ ] **Step 1: Write the failing relay-route tests**
+- [ ] **Step 1: Write the failing route-ownership regression**
 
 ```python
-# tests/scripts/test_apple_shortcut_relay.py
-async def test_relay_exposes_assistant_sessions_route(self):
+async def test_assistant_sessions_route_is_served_by_relay_app(self):
     response = await self.client.request("GET", "/assistant/sessions")
     assert response.status == 200
 
-async def test_relay_assistant_ws_requires_session_id(self):
-    response = await self.client.request("GET", "/assistant/ws")
-    assert response.status == 400
-    assert await response.json() == {"error": "session_id is required"}
+async def test_relay_app_exposes_assistant_binding_routes(self):
+    response = await self.client.request("POST", "/assistant/session-binding", json={"session_id": "sess-main"})
+    assert response.status == 200
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [ ] **Step 2: Run the targeted Python tests**
 
 Run:
 
@@ -74,51 +95,16 @@ PYTHONPATH=. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Library/Frameworks/Python.framewo
 
 Expected:
 
-- failures because `/assistant/sessions`, `/assistant/session-binding`, and `/assistant/ws` are not yet registered on the relay app
+- red if route ownership regressed
 
-- [ ] **Step 3: Extract reusable assistant-route registration from the bridge module**
+- [ ] **Step 3: Remove the separate-runtime expectation from the launch path**
 
-```python
-# scripts/mac_session_bridge.py
-def register_bridge_routes(
-    app: web.Application,
-    *,
-    session_provider,
-    pinned_session_store=None,
-    voice_runtime=None,
-    session_runner=None,
-) -> None:
-    app[SESSION_PROVIDER_KEY] = session_provider
-    app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
-    app[VOICE_RUNTIME_KEY] = voice_runtime or BridgeVoiceRuntime()
-    app[SESSION_RUNNER_KEY] = session_runner or GatewayPinnedSessionRunner(app)
-    app[WS_CLIENTS_KEY] = {}
-    app.router.add_get("/assistant/sessions", list_sessions)
-    app.router.add_get("/assistant/session-binding", get_binding)
-    app.router.add_post("/assistant/session-binding", set_binding)
-    app.router.add_get("/assistant/ws", assistant_ws)
+```bash
+# scripts/start_unified_speech_gateway_dev.sh stays the normal V1 service launcher
+# scripts/start_mac_session_bridge_dev.sh is no longer required by README or normal setup
 ```
 
-- [ ] **Step 4: Register the assistant routes in the relay app**
-
-```python
-# scripts/apple_shortcut_relay.py
-from scripts.mac_session_bridge import SessionDBSessionProvider, register_bridge_routes
-
-def create_app() -> web.Application:
-    app = web.Application()
-    ...
-    app.add_routes([...existing relay routes...])
-    register_bridge_routes(
-        app,
-        session_provider=SessionDBSessionProvider(),
-    )
-    register_unified_speech_gateway_routes(app, authorize=_is_authorized)
-    app.on_cleanup.append(_on_cleanup)
-    return app
-```
-
-- [ ] **Step 5: Re-run the targeted tests**
+- [ ] **Step 4: Re-run targeted Python tests**
 
 Run:
 
@@ -128,144 +114,96 @@ PYTHONPATH=. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Library/Frameworks/Python.framewo
 
 Expected:
 
-- all assistant-route tests pass
+- pass
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add scripts/apple_shortcut_relay.py scripts/mac_session_bridge.py tests/scripts/test_apple_shortcut_relay.py tests/scripts/test_mac_session_bridge.py
-git commit -m "Unify desk assistant routes under the relay service"
+git add scripts/apple_shortcut_relay.py scripts/mac_session_bridge.py scripts/start_unified_speech_gateway_dev.sh scripts/start_mac_session_bridge_dev.sh tests/scripts/test_apple_shortcut_relay.py
+git commit -m "Retire the separate bridge runtime from the V1 service model"
 ```
 
-## Task 2: Make STT A Managed Part Of The Unified Service
+## Task 2: Make Warmup And Voice Failure States Product-Visible
 
 **Files:**
 - Modify: `scripts/mac_session_bridge.py`
-- Modify: `tests/scripts/test_mac_session_bridge.py`
+- Modify: `apps/hermes-assistant-ios/HermesAssistant/DeskAssistantViewModel.swift`
+- Modify: `apps/hermes-assistant-ios/HermesAssistantTests/DeskAssistantViewModelTests.swift`
+- Test: `tests/scripts/test_mac_session_bridge.py`
 
-- [ ] **Step 1: Write the failing bootstrap test**
+- [ ] **Step 1: Write the failing tests**
 
 ```python
-def test_bridge_voice_runtime_bootstraps_argmax_when_unreachable(monkeypatch):
-    calls = []
-
-    async def fake_transcribe(*args, **kwargs):
-        raise OSError("connect failed")
-
-    def fake_bootstrap():
-        calls.append("bootstrapped")
-
-    runtime = bridge.BridgeVoiceRuntime(
-        transcribe_impl=fake_transcribe,
-        bootstrap_runner=fake_bootstrap,
-    )
-
-    with pytest.raises(RuntimeError):
-        asyncio.run(runtime.transcribe(["AAAA"]))
-
-    assert calls == ["bootstrapped"]
+async def test_audio_commit_reports_assistant_readable_transcription_failure(self):
+    ...
+    assert attention["payload"]["summary"] == "Voice transcription unavailable"
 ```
 
-- [ ] **Step 2: Run the tests to verify they fail**
+```swift
+func testNeedsAttentionEventSurfacesVoiceFailureAsDeskState() {
+    let viewModel = DeskAssistantViewModel()
+    viewModel.handle(.needsAttention(summary: "Voice transcription unavailable", sessionID: "sess-main"))
+    XCTAssertEqual(viewModel.statusLabel, "Needs Attention")
+    XCTAssertEqual(viewModel.liveSummaryText, "Voice transcription unavailable")
+}
+```
+
+- [ ] **Step 2: Run the targeted tests**
 
 Run:
 
 ```bash
 PYTHONPATH=. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Library/Frameworks/Python.framework/Versions/3.11/bin/pytest tests/scripts/test_mac_session_bridge.py -q
+xcodebuild -project apps/hermes-assistant-ios/HermesAssistant.xcodeproj -scheme HermesAssistant -destination 'platform=iOS Simulator,id=F4A70487-E8EF-4466-846E-901620A11052' -only-testing:HermesAssistantTests/DeskAssistantViewModelTests test
 ```
 
 Expected:
 
-- failure because `BridgeVoiceRuntime` cannot inject a bootstrap runner yet
+- pass only when the desk UI and service both agree on clean assistant-readable voice states
 
-- [ ] **Step 3: Add managed STT bootstrap to the bridge runtime**
+- [ ] **Step 3: Add warmup-oriented desk states**
 
-```python
-# scripts/mac_session_bridge.py
-class BridgeVoiceRuntime:
-    def __init__(self, transcribe_impl=transcribe_audio_turn, bootstrap_runner=None) -> None:
-        config = default_public_stt_gateway_config()
-        config["stt_enabled"] = True
-        self._config = build_stt_provider_config(config)
-        self._model = os.getenv("HERMES_SPEECH_STT_FAST_MODEL", "openai_whisper-tiny")
-        self._transcribe_impl = transcribe_impl
-        self._bootstrap_runner = bootstrap_runner or self._run_bootstrap
-
-    async def transcribe(self, audio_chunks: list[str], *, sample_rate_hz: int = 16_000, channels: int = 1) -> str:
-        pcm16_audio_bytes = ...
-        try:
-            result = await self._transcribe_impl(...)
-        except Exception as exc:
-            if self._should_bootstrap(exc):
-                await asyncio.to_thread(self._bootstrap_runner)
-                result = await self._transcribe_impl(...)
-            else:
-                raise
-        return result.text.strip()
-
-    def _run_bootstrap(self) -> None:
-        script = self._config.bootstrap_script
-        subprocess.run(["bash", script, "--no-update"], check=True, cwd=str(Path(__file__).resolve().parent.parent))
+```swift
+// DeskAssistantViewModel should distinguish:
+// Ready, Listening, Working, Done, Needs Attention
+// and keep transcribing/warmup text legible in liveSummaryText
 ```
 
-- [ ] **Step 4: Normalize the user-facing failure message**
+- [ ] **Step 4: Re-run targeted tests**
 
-```python
-# scripts/mac_session_bridge.py
-except Exception as exc:
-    await ws.send_json(
-        {
-            "type": "assistant.needs_attention",
-            "payload": {
-                "summary": "Voice transcription unavailable" if "50060" in str(exc) else (str(exc) or "Pinned session unavailable"),
-                "session_id": session_id,
-            },
-        }
-    )
-```
-
-- [ ] **Step 5: Re-run the targeted bridge tests**
-
-Run:
-
-```bash
-PYTHONPATH=. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Library/Frameworks/Python.framework/Versions/3.11/bin/pytest tests/scripts/test_mac_session_bridge.py -q
-```
+Run the same commands from Step 2.
 
 Expected:
 
-- bridge tests pass, including the new bootstrap regression
+- pass
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add scripts/mac_session_bridge.py tests/scripts/test_mac_session_bridge.py
-git commit -m "Hide the local STT runtime behind the unified assistant service"
+git add scripts/mac_session_bridge.py tests/scripts/test_mac_session_bridge.py apps/hermes-assistant-ios/HermesAssistant/DeskAssistantViewModel.swift apps/hermes-assistant-ios/HermesAssistantTests/DeskAssistantViewModelTests.swift
+git commit -m "Surface warmup and voice failures as assistant-readable desk states"
 ```
 
-## Task 3: Converge iPhone Setup Toward One Mac Base URL
+## Task 3: Finish Single-URL Setup And Recovery
 
 **Files:**
+- Modify: `apps/hermes-assistant-ios/HermesAssistant/HermesEnvironment.swift`
 - Modify: `apps/hermes-assistant-ios/HermesAssistant/RelaySettings.swift`
-- Modify: `apps/hermes-assistant-ios/HermesAssistant/BridgeClient.swift`
-- Modify: `apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift`
 - Modify: `apps/hermes-assistant-ios/HermesAssistant/ContentView.swift`
+- Modify: `apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift`
 - Modify: `apps/hermes-assistant-ios/HermesAssistantTests/ChatViewModelTests.swift`
 
-- [ ] **Step 1: Write the failing settings migration tests**
+- [ ] **Step 1: Write the failing migration/setup tests**
 
 ```swift
-func testAssistantBridgeDefaultsToRelayBaseURLWhenUnset() {
-    UserDefaults.standard.set("http://10.0.0.12:8756", forKey: "relayBaseURL")
-    UserDefaults.standard.removeObject(forKey: "assistantBridgeBaseURL")
-
+func testRelaySettingsMigratesStaleWifiEndpointToBonjourHost() {
+    UserDefaults.standard.set("http://10.0.0.15:8756", forKey: "relayBaseURL")
     let settings = RelaySettings()
-
-    XCTAssertEqual(settings.assistantBridgeBaseURL, "http://10.0.0.12:8756")
+    XCTAssertEqual(settings.relayBaseURL, "http://MacBook-Pro.local:8756")
 }
 ```
 
-- [ ] **Step 2: Run the focused iOS tests to verify they fail**
+- [ ] **Step 2: Run the focused iOS tests**
 
 Run:
 
@@ -275,74 +213,44 @@ xcodebuild -project apps/hermes-assistant-ios/HermesAssistant.xcodeproj -scheme 
 
 Expected:
 
-- failure because bridge settings still preserve a separate default port and field behavior
+- green when stale-config recovery and single-base-URL behavior are stable
 
-- [ ] **Step 3: Make relayBaseURL the canonical user-facing base**
-
-```swift
-// apps/hermes-assistant-ios/HermesAssistant/RelaySettings.swift
-@AppStorage("assistantBridgeBaseURL") private var assistantBridgeBaseURLStorage: String = ""
-
-var assistantBridgeBaseURL: String {
-    get {
-        let trimmed = assistantBridgeBaseURLStorage.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? relayBaseURL : trimmed
-    }
-    set {
-        assistantBridgeBaseURLStorage = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-```
-
-- [ ] **Step 4: Hide the second URL from normal setup copy**
+- [ ] **Step 3: Ensure refresh actions use the same base URL**
 
 ```swift
-// apps/hermes-assistant-ios/HermesAssistant/ContentView.swift
-Section("Hermes Mac") {
-    TextField("Mac Base URL", text: $settings.relayBaseURL)
-    ...
-    Text("Desk mode, dashboard, and pinned-session voice all use this Mac URL in V1.")
-}
+// OperatorHubView and DeskSessionSection should continue to derive from settings.relayBaseURL
+// ContentView should only teach one Mac Base URL in the normal setup surface
 ```
 
-- [ ] **Step 5: Make desk session reads use the canonical Mac URL**
+- [ ] **Step 4: Re-run focused iOS tests**
 
-```swift
-// apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift
-DeskSessionSection(assistantBridgeBaseURL: settings.relayBaseURL)
-```
-
-- [ ] **Step 6: Re-run the focused iOS tests**
-
-Run:
-
-```bash
-xcodebuild -project apps/hermes-assistant-ios/HermesAssistant.xcodeproj -scheme HermesAssistant -destination 'platform=iOS Simulator,id=F4A70487-E8EF-4466-846E-901620A11052' -only-testing:HermesAssistantTests/ChatViewModelTests test
-```
+Run the same command from Step 2.
 
 Expected:
 
-- focused settings tests pass
+- pass
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add apps/hermes-assistant-ios/HermesAssistant/RelaySettings.swift apps/hermes-assistant-ios/HermesAssistant/BridgeClient.swift apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift apps/hermes-assistant-ios/HermesAssistant/ContentView.swift apps/hermes-assistant-ios/HermesAssistantTests/ChatViewModelTests.swift
-git commit -m "Move the iPhone setup toward one canonical Mac URL"
+git add apps/hermes-assistant-ios/HermesAssistant/HermesEnvironment.swift apps/hermes-assistant-ios/HermesAssistant/RelaySettings.swift apps/hermes-assistant-ios/HermesAssistant/ContentView.swift apps/hermes-assistant-ios/HermesAssistant/OperatorHubView.swift apps/hermes-assistant-ios/HermesAssistantTests/ChatViewModelTests.swift
+git commit -m "Harden the single-base-URL setup and stale endpoint recovery"
 ```
 
-## Task 4: Verify The V1 Path End To End
+## Task 4: Add V1 Observability And Reach MVP Evidence
 
 **Files:**
+- Modify: `scripts/apple_shortcut_relay.py`
 - Modify: `apps/hermes-assistant-ios/README.md`
 - Modify: `apps/hermes-assistant-ios/docs/current-state-architecture.md`
 
-- [ ] **Step 1: Update the docs to match the new V1 contract**
+- [ ] **Step 1: Add explicit assistant-route logs**
 
-```markdown
-- the iPhone now configures one Mac base URL for desk mode and operator surfaces
-- the unified relay service exposes `/assistant/*` routes alongside dashboard routes
-- the local STT runtime is a managed internal dependency of the unified service, not a user-configured endpoint
+```python
+logger.info("assistant sessions requested")
+logger.info("assistant session bound session_id=%s", session_id)
+logger.info("assistant voice ws opened session_id=%s", session_id)
+logger.info("assistant voice commit received session_id=%s buffered_chunks=%d", session_id, len(buffered_chunks))
 ```
 
 - [ ] **Step 2: Run Python regression checks**
@@ -355,7 +263,7 @@ PYTHONPATH=. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Library/Frameworks/Python.framewo
 
 Expected:
 
-- all targeted Python tests pass
+- pass
 
 - [ ] **Step 3: Run the full iOS test suite**
 
@@ -369,35 +277,42 @@ Expected:
 
 - `TEST SUCCEEDED`
 
-- [ ] **Step 4: Build for device**
+- [ ] **Step 4: Build, install, and launch on the real phone**
 
 Run:
 
 ```bash
 xcodebuild -project apps/hermes-assistant-ios/HermesAssistant.xcodeproj -scheme HermesAssistant -configuration Debug -destination 'id=00008101-000815001144001E' -derivedDataPath apps/hermes-assistant-ios/build-device build
-```
-
-Expected:
-
-- `BUILD SUCCEEDED`
-
-- [ ] **Step 5: Install and relaunch on the phone**
-
-Run:
-
-```bash
 xcrun devicectl device install app --device 00008101-000815001144001E apps/hermes-assistant-ios/build-device/Build/Products/Debug-iphoneos/HermesAssistant.app
 xcrun devicectl device process launch --device 00008101-000815001144001E ai.hermes.assistant --terminate-existing
 ```
 
 Expected:
 
+- device build succeeds
 - install succeeds
-- launch succeeds
+- app launches
+
+- [ ] **Step 5: Real-device debug pass**
+
+Use:
+
+- Xcode debug mode for console/runtime context
+- available MCP control surfaces for Mac-side inspection
+- if direct iPhone-control MCP is unavailable in-session, have the user perform the physical interactions while capturing logs
+
+Success criteria:
+
+- refresh sessions works
+- refresh remote dashboard works
+- pin session works
+- first voice turn enters a legible warmup/transcribing path
+- subsequent voice turn is smoother than first warmup
+- failures, if any, are diagnosable from logs without guessing
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add apps/hermes-assistant-ios/README.md apps/hermes-assistant-ios/docs/current-state-architecture.md
-git commit -m "Document and verify the unified desk assistant V1 path"
+git add scripts/apple_shortcut_relay.py apps/hermes-assistant-ios/README.md apps/hermes-assistant-ios/docs/current-state-architecture.md
+git commit -m "Add V1 observability and gather final MVP evidence"
 ```
