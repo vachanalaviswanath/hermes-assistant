@@ -5,12 +5,15 @@ import Foundation
 final class PinnedSessionStore: ObservableObject {
     static let defaultsKey = "deskAssistantPinnedSessionID"
 
+    @Published private(set) var availableSessions: [BridgeSessionSummary] = []
     @Published private(set) var pinnedSessionID: String?
 
     private let defaults: UserDefaults
+    private let bridgeClient: BridgeServing
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, bridgeClient: BridgeServing = BridgeClient()) {
         self.defaults = defaults
+        self.bridgeClient = bridgeClient
         self.pinnedSessionID = defaults.string(forKey: Self.defaultsKey)
     }
 
@@ -22,5 +25,14 @@ final class PinnedSessionStore: ObservableObject {
     func clearPinnedSessionID() {
         pinnedSessionID = nil
         defaults.removeObject(forKey: Self.defaultsKey)
+    }
+
+    func refreshSessions(baseURL: URL) async throws {
+        availableSessions = try await bridgeClient.listSessions(baseURL: baseURL)
+    }
+
+    func bind(sessionID: String, baseURL: URL) async throws {
+        try await bridgeClient.bindSession(sessionID: sessionID, baseURL: baseURL)
+        setPinnedSessionID(sessionID)
     }
 }

@@ -212,6 +212,7 @@ final class RelaySettings: ObservableObject {
     static let speechPrimaryPathUnifiedGatewayMigrationKey = "speechPrimaryPathUnifiedGatewayMigrationV1"
 
     @AppStorage("relayBaseURL") var relayBaseURL: String = HermesEnvironment.defaultRelayBaseURL
+    @AppStorage("assistantBridgeBaseURL") var assistantBridgeBaseURL: String = "http://127.0.0.1:8766"
     @Published private var relayBearerTokenStorage: String = ""
     @AppStorage("conversationName") var conversationName: String = "ios-app-hermes"
     @AppStorage("responseMode") var responseMode: String = "auto"

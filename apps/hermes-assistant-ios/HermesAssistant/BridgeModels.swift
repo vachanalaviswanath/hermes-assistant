@@ -1,17 +1,17 @@
 import Foundation
 
-struct BridgeSessionSummary: Codable, Equatable, Identifiable {
+struct BridgeSessionSummary: Codable, Equatable, Identifiable, Sendable {
     let id: String
     let title: String
     let source: String
     let status: String
 }
 
-enum BridgeAssistantEventDecodingError: Error, Equatable {
+enum BridgeAssistantEventDecodingError: Error, Equatable, Sendable {
     case unsupportedEvent(String)
 }
 
-enum BridgeAssistantEvent: Equatable, Decodable {
+enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
     case completed(summary: String, sessionID: String)
 
     private enum CodingKeys: String, CodingKey {

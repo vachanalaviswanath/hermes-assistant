@@ -5,6 +5,7 @@ struct ContentView: View {
     @EnvironmentObject private var settings: RelaySettings
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var viewModel = ChatViewModel()
+    @StateObject private var pinnedSessionStore = PinnedSessionStore()
     @State private var showingSettings = false
     @State private var showingOperatorHub = false
     @FocusState private var isDraftFieldFocused: Bool
@@ -102,6 +103,7 @@ struct ContentView: View {
             .sheet(isPresented: $showingOperatorHub) {
                 OperatorHubView(viewModel: viewModel)
                     .environmentObject(settings)
+                    .environmentObject(pinnedSessionStore)
             }
             .task {
                 viewModel.syncVoiceInteractionMode(from: settings)
