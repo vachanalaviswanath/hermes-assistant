@@ -60,7 +60,9 @@ async def publish_session_event(app: web.Application, session_id: str, event: di
 
 
 async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
-    session_id = request.query["session_id"]
+    session_id = request.query.get("session_id", "").strip()
+    if not session_id:
+        return web.json_response({"error": "session_id is required"}, status=400)
     ws = web.WebSocketResponse()
     await ws.prepare(request)
 

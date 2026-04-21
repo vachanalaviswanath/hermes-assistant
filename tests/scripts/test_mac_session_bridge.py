@@ -1,3 +1,5 @@
+import asyncio
+
 from aiohttp.test_utils import AioHTTPTestCase
 
 from scripts import mac_session_bridge as bridge
@@ -38,9 +40,13 @@ class TestMacSessionBridgeHTTP(AioHTTPTestCase):
 
 class TestMacSessionBridgeWS(AioHTTPTestCase):
     async def get_application(self):
-        app = bridge.create_app(session_provider=FakeSessionProvider())
-        app["bridge_event_queue"] = []
-        return app
+        return bridge.create_app(session_provider=FakeSessionProvider())
+
+    async def test_ws_rejects_missing_session_id(self):
+        response = await self.client.request("GET", "/assistant/ws")
+        assert response.status == 400
+        data = await response.json()
+        assert data == {"error": "session_id is required"}
 
     async def test_ws_starts_with_bound_event(self):
         ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
@@ -66,3 +72,28 @@ class TestMacSessionBridgeWS(AioHTTPTestCase):
             "type": "assistant.tool",
             "payload": {"summary": "pytest: Running tests", "session_id": "sess-main"},
         }
+
+    async def test_publish_event_stays_scoped_to_matching_session(self):
+        app = self.app
+        ws_main = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
+        await ws_main.receive_json()  # consume assistant.bound
+        ws_review = await self.client.ws_connect("/assistant/ws?session_id=sess-review")
+        await ws_review.receive_json()  # consume assistant.bound
+
+        await bridge.publish_session_event(
+            app,
+            "sess-main",
+            {"event": "tool.started", "tool_name": "pytest", "preview": "Running tests"},
+        )
+
+        main_message = await ws_main.receive_json()
+        assert main_message == {
+            "type": "assistant.tool",
+            "payload": {"summary": "pytest: Running tests", "session_id": "sess-main"},
+        }
+        try:
+            await asyncio.wait_for(ws_review.receive(), timeout=0.1)
+            assert False, "sess-review unexpectedly received a sess-main event"
+        except asyncio.TimeoutError:
+            pass
+        await asyncio.wait_for(ws_review.close(), timeout=0.5)
