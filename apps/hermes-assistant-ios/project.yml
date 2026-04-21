@@ -42,6 +42,7 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: Hermes needs local network access to reach your Mac-hosted relay and API.
         NSMicrophoneUsageDescription: Voice input for talking to Hermes.
         NSSpeechRecognitionUsageDescription: Speech recognition for talking to Hermes.

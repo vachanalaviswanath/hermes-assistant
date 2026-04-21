@@ -101,6 +101,7 @@ The current iOS target pulls its notable on-device AI dependency from SwiftPM:
 - `NSSpeechRecognitionUsageDescription`
 - `NSLocalNetworkUsageDescription`
 - `NSAppTransportSecurity -> NSAllowsArbitraryLoads = true`
+- `NSAppTransportSecurity -> NSAllowsLocalNetworking = true`
 
 That configuration matches the current development model: Hermes typically runs on the developer's Mac and the phone reaches it over Wi-Fi or Tailscale, often via plain HTTP during local development.
 

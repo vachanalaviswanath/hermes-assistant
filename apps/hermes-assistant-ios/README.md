@@ -223,7 +223,7 @@ The app already includes:
 The current ATS posture is narrowed for local development:
 
 - local networking is allowed (`NSAllowsLocalNetworking`)
-- the app is no longer blanket-ATS-disabled
+- arbitrary HTTP loads are also allowed for the current desk-assistant MVP so the phone can reach Mac-hosted Hermes and bridge services over Wi-Fi or Tailscale without HTTPS setup
 
 ## Key source files
 

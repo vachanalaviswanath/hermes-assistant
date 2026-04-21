@@ -3,6 +3,7 @@ import Foundation
 enum HermesEnvironment {
     static let macHostname = "MacBook-Pro.local"
     static let relayPort = 8756
+    static let assistantBridgePort = 8766
     static let legacyRelayPort = 8642
 
     // These are the current known reachable Hermes mobile gateway endpoints for this Mac.
@@ -19,6 +20,10 @@ enum HermesEnvironment {
 #else
         preferredDeviceRelayURL?.url ?? localhostRelayURL?.url ?? "http://127.0.0.1:8756"
 #endif
+    }
+
+    static var defaultAssistantBridgeBaseURL: String {
+        bridgeBaseURL(forRelayBaseURL: defaultRelayBaseURL) ?? "http://127.0.0.1:8766"
     }
 
     static var preferredDeviceRelayURL: RelayEndpoint? {
@@ -80,6 +85,86 @@ enum HermesEnvironment {
             }
             didChange = true
         } else if components.port == relayPort || components.port == legacyRelayPort {
+            if components.query != nil {
+                components.query = nil
+                didChange = true
+            }
+            if components.fragment != nil {
+                components.fragment = nil
+                didChange = true
+            }
+        }
+
+        guard didChange else {
+            return nil
+        }
+
+        return components.string
+    }
+
+    static func bridgeBaseURL(forRelayBaseURL rawValue: String) -> String? {
+        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return nil
+        }
+
+        let candidate = trimmed.contains("://") ? trimmed : "http://\(trimmed)"
+        guard var components = URLComponents(string: candidate),
+              components.host != nil
+        else {
+            return nil
+        }
+
+        components.port = assistantBridgePort
+        components.path = ""
+        components.query = nil
+        components.fragment = nil
+        return components.string
+    }
+
+    static func migratedAssistantBridgeBaseURL(from rawValue: String, relayBaseURL: String) -> String? {
+        let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let relayDerivedURL = bridgeBaseURL(forRelayBaseURL: relayBaseURL)
+
+        if trimmed.isEmpty {
+            return relayDerivedURL ?? defaultAssistantBridgeBaseURL
+        }
+
+        let candidate = trimmed.contains("://") ? trimmed : "http://\(trimmed)"
+        guard var components = URLComponents(string: candidate),
+              let host = components.host?.lowercased()
+        else {
+            return nil
+        }
+
+        if isLoopbackHost(host), let relayDerivedURL, relayDerivedURL != trimmed {
+            return relayDerivedURL
+        }
+
+        var didChange = candidate != trimmed
+
+        if components.port != assistantBridgePort {
+            components.port = assistantBridgePort
+            didChange = true
+        }
+
+        let normalizedPath = components.path
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            .lowercased()
+        if shouldStripKnownEndpointPath(normalizedPath)
+            || normalizedPath == "assistant/ws"
+            || normalizedPath == "assistant/sessions"
+            || normalizedPath == "assistant/session-binding"
+        {
+            components.path = ""
+            if components.query != nil {
+                components.query = nil
+            }
+            if components.fragment != nil {
+                components.fragment = nil
+            }
+            didChange = true
+        } else if components.port == assistantBridgePort {
             if components.query != nil {
                 components.query = nil
                 didChange = true
