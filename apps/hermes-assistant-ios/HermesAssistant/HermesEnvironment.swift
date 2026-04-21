@@ -26,7 +26,7 @@ enum HermesEnvironment {
     static var defaultAssistantBridgeBaseURL: String { defaultRelayBaseURL }
 
     static var preferredDeviceRelayURL: RelayEndpoint? {
-        recommendedRelayURLs.first(where: { $0.kind != .localhost })
+        localNetworkRelayURL ?? recommendedRelayURLs.first(where: { $0.kind != .localhost })
     }
 
     static var localhostRelayURL: RelayEndpoint? {

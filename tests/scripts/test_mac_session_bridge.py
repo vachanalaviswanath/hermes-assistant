@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 from aiohttp.test_utils import AioHTTPTestCase
 
@@ -22,12 +23,22 @@ class FakeSessionDB:
 
 
 class FakeVoiceRuntime:
-    async def transcribe(self, audio_chunks):
+    def __init__(self):
+        self.calls = []
+
+    async def transcribe(self, audio_chunks, *, sample_rate_hz=16_000, channels=1):
+        self.calls.append(
+            {
+                "audio_chunks": list(audio_chunks),
+                "sample_rate_hz": sample_rate_hz,
+                "channels": channels,
+            }
+        )
         return "run the smoke test"
 
 
 class FailingVoiceRuntime:
-    async def transcribe(self, audio_chunks):
+    async def transcribe(self, audio_chunks, *, sample_rate_hz=16_000, channels=1):
         raise RuntimeError("Transcription response did not include a text field")
 
 
@@ -119,6 +130,15 @@ def test_bridge_voice_runtime_bootstraps_argmax_when_runtime_is_unreachable():
     assert calls == ["transcribe", "bootstrap", "ready", "transcribe"]
 
 
+def test_file_backed_pinned_session_store_persists_binding(tmp_path: Path):
+    store = bridge.FileBackedPinnedSessionStore(path=tmp_path / "binding.json")
+
+    store.set("sess-main")
+    reloaded = bridge.FileBackedPinnedSessionStore(path=tmp_path / "binding.json")
+
+    assert reloaded.get() == "sess-main"
+
+
 class TestMacSessionBridgeHTTP(AioHTTPTestCase):
     async def get_application(self):
         return bridge.create_app(session_provider=FakeSessionProvider())
@@ -207,9 +227,10 @@ class TestMacSessionBridgeWS(AioHTTPTestCase):
 
 class TestMacSessionBridgeVoice(AioHTTPTestCase):
     async def get_application(self):
+        self.voice_runtime = FakeVoiceRuntime()
         return bridge.create_app(
             session_provider=FakeSessionProvider(),
-            voice_runtime=FakeVoiceRuntime(),
+            voice_runtime=self.voice_runtime,
             session_runner=FakeSessionRunner(),
         )
 
@@ -217,7 +238,17 @@ class TestMacSessionBridgeVoice(AioHTTPTestCase):
         ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
         await ws.receive_json()  # assistant.bound
 
-        await ws.send_json({"type": "audio.chunk", "payload": {"audio_base64": "AAAA", "sequence": 1}})
+        await ws.send_json(
+            {
+                "type": "audio.chunk",
+                "payload": {
+                    "audio_base64": "AAAA",
+                    "sequence": 1,
+                    "sample_rate_hz": 48_000,
+                    "channel_count": 1,
+                },
+            }
+        )
         await ws.send_json({"type": "audio.commit", "payload": {}})
 
         transcribing = await ws.receive_json()
@@ -231,6 +262,13 @@ class TestMacSessionBridgeVoice(AioHTTPTestCase):
             "type": "assistant.completed",
             "payload": {"summary": "Finished: run the smoke test", "session_id": "sess-main"},
         }
+        assert self.voice_runtime.calls == [
+            {
+                "audio_chunks": ["AAAA"],
+                "sample_rate_hz": 48_000,
+                "channels": 1,
+            }
+        ]
 
 
 class TestMacSessionBridgeVoiceFailure(AioHTTPTestCase):
@@ -245,7 +283,17 @@ class TestMacSessionBridgeVoiceFailure(AioHTTPTestCase):
         ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
         await ws.receive_json()  # assistant.bound
 
-        await ws.send_json({"type": "audio.chunk", "payload": {"audio_base64": "AAAA", "sequence": 1}})
+        await ws.send_json(
+            {
+                "type": "audio.chunk",
+                "payload": {
+                    "audio_base64": "AAAA",
+                    "sequence": 1,
+                    "sample_rate_hz": 48_000,
+                    "channel_count": 1,
+                },
+            }
+        )
         await ws.send_json({"type": "audio.commit", "payload": {}})
 
         transcribing = await ws.receive_json()

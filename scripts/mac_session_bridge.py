@@ -4,6 +4,7 @@ import asyncio
 import base64
 import logging
 import os
+import json
 import socket
 import subprocess
 import time
@@ -102,6 +103,37 @@ class InMemoryPinnedSessionStore:
 
     def set(self, session_id: str) -> None:
         self._session_id = session_id
+
+
+class FileBackedPinnedSessionStore:
+    def __init__(self, path: Path | None = None) -> None:
+        self._path = path or Path(os.path.expanduser(os.getenv("HERMES_HOME", "~/.hermes"))) / "desk-assistant-binding.json"
+        self._session_id = self._load()
+
+    def get(self) -> str | None:
+        return self._session_id
+
+    def set(self, session_id: str | None) -> None:
+        self._session_id = session_id
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        if session_id is None:
+            try:
+                self._path.unlink()
+            except FileNotFoundError:
+                pass
+            return
+        self._path.write_text(json.dumps({"session_id": session_id}), encoding="utf-8")
+
+    def _load(self) -> str | None:
+        try:
+            payload = json.loads(self._path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except Exception:
+            logger.exception("Failed to read persisted desk assistant binding from %s", self._path)
+            return None
+        session_id = payload.get("session_id")
+        return session_id if isinstance(session_id, str) and session_id else None
 
 
 class BridgeVoiceRuntime:
@@ -276,11 +308,24 @@ async def _handle_audio_commit(
     ws: web.WebSocketResponse,
     session_id: str,
     buffered_chunks: list[str],
+    *,
+    sample_rate_hz: int,
+    channels: int,
 ) -> None:
     try:
-        logger.info("Assistant voice commit received session_id=%s buffered_chunks=%s", session_id, len(buffered_chunks))
+        logger.info(
+            "Assistant voice commit received session_id=%s buffered_chunks=%s sample_rate_hz=%s channels=%s",
+            session_id,
+            len(buffered_chunks),
+            sample_rate_hz,
+            channels,
+        )
         await ws.send_json({"type": "assistant.transcribing", "payload": {"session_id": session_id}})
-        transcript = await app[VOICE_RUNTIME_KEY].transcribe(buffered_chunks)
+        transcript = await app[VOICE_RUNTIME_KEY].transcribe(
+            buffered_chunks,
+            sample_rate_hz=sample_rate_hz,
+            channels=channels,
+        )
         logger.info("Assistant transcription completed session_id=%s chars=%s", session_id, len(transcript))
         result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
         logger.info("Assistant session runner completed session_id=%s", session_id)
@@ -311,6 +356,8 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse()
     await ws.prepare(request)
     buffered_chunks: list[str] = []
+    sample_rate_hz = 16_000
+    channel_count = 1
 
     listeners = request.app[WS_CLIENTS_KEY].setdefault(session_id, set())
     listeners.add(ws)
@@ -328,10 +375,19 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
         message_payload = payload.get("payload", {})
         if message_type == "audio.chunk":
             audio_base64 = message_payload.get("audio_base64") or ""
+            sample_rate_hz = int(message_payload.get("sample_rate_hz") or sample_rate_hz)
+            channel_count = int(message_payload.get("channel_count") or channel_count)
             if audio_base64:
                 buffered_chunks.append(str(audio_base64))
         elif message_type == "audio.commit":
-            await _handle_audio_commit(request.app, ws, session_id, buffered_chunks)
+            await _handle_audio_commit(
+                request.app,
+                ws,
+                session_id,
+                buffered_chunks,
+                sample_rate_hz=sample_rate_hz,
+                channels=channel_count,
+            )
             buffered_chunks.clear()
 
     listeners.discard(ws)
@@ -370,7 +426,7 @@ def register_bridge_routes(
     session_runner=None,
 ) -> None:
     app[SESSION_PROVIDER_KEY] = session_provider
-    app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
+    app[PINNED_SESSION_STORE_KEY] = pinned_session_store or FileBackedPinnedSessionStore()
     app[VOICE_RUNTIME_KEY] = voice_runtime or BridgeVoiceRuntime()
     app[SESSION_RUNNER_KEY] = session_runner or GatewayPinnedSessionRunner(app)
     app[WS_CLIENTS_KEY] = {}

@@ -29,6 +29,10 @@ final class PinnedSessionStore: ObservableObject {
 
     func refreshSessions(baseURL: URL) async throws {
         availableSessions = try await bridgeClient.listSessions(baseURL: baseURL)
+        if pinnedSessionID == nil,
+           let remoteBinding = try await bridgeClient.currentBinding(baseURL: baseURL) {
+            setPinnedSessionID(remoteBinding)
+        }
     }
 
     func bind(sessionID: String, baseURL: URL) async throws {

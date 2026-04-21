@@ -7,6 +7,7 @@ protocol BridgeServing: AnyObject {
 protocol BridgeSessionServing: AnyObject {
     func listSessions(baseURL: URL) async throws -> [BridgeSessionSummary]
     func bindSession(sessionID: String, baseURL: URL) async throws
+    func currentBinding(baseURL: URL) async throws -> String?
 }
 
 protocol BridgeVoiceServing: AnyObject {
@@ -79,6 +80,13 @@ final class BridgeClient: BridgeServing, BridgeSessionServing, BridgeVoiceServin
         try validate(response: response, url: requestURL)
     }
 
+    func currentBinding(baseURL: URL) async throws -> String? {
+        let requestURL = endpointURL(baseURL: baseURL, pathComponents: ["assistant", "session-binding"])
+        let (data, response) = try await session.data(from: requestURL)
+        try validate(response: response, url: requestURL)
+        return try decoder.decode(SessionBindingResponse.self, from: data).sessionID
+    }
+
     func startVoiceStream(
         sessionID: String,
         baseURL: URL,
@@ -128,6 +136,7 @@ final class BridgeClient: BridgeServing, BridgeSessionServing, BridgeVoiceServin
                     "audio_base64": chunk.audioBase64,
                     "sequence": chunk.sequence,
                     "sample_rate_hz": chunk.sampleRateHz,
+                    "channel_count": chunk.channelCount,
                     "is_silent": chunk.isSilent,
                 ],
             ],
@@ -268,6 +277,14 @@ private struct SessionListResponse: Decodable {
 
 private struct SessionBindingRequest: Encodable {
     let sessionID: String
+
+    enum CodingKeys: String, CodingKey {
+        case sessionID = "session_id"
+    }
+}
+
+private struct SessionBindingResponse: Decodable {
+    let sessionID: String?
 
     enum CodingKeys: String, CodingKey {
         case sessionID = "session_id"

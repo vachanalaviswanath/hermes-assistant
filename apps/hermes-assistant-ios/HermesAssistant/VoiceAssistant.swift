@@ -12,7 +12,16 @@ struct VoiceAudioChunkUpdate: Equatable {
     let audioBase64: String
     let sequence: Int
     let sampleRateHz: Int
+    let channelCount: Int
     let isSilent: Bool
+
+    init(audioBase64: String, sequence: Int, sampleRateHz: Int, channelCount: Int = 1, isSilent: Bool) {
+        self.audioBase64 = audioBase64
+        self.sequence = sequence
+        self.sampleRateHz = sampleRateHz
+        self.channelCount = channelCount
+        self.isSilent = isSilent
+    }
 }
 
 enum VoicePlaybackResult: Equatable {
@@ -174,6 +183,7 @@ final class NativeSpeechVoiceAssistant: NSObject, VoiceAssistantHandling {
                 audioBase64: audioBase64,
                 sequence: self.audioChunkSequence,
                 sampleRateHz: Int(recordingFormat.sampleRate),
+                channelCount: 1,
                 isSilent: false
             )
             Task { @MainActor in

@@ -64,6 +64,21 @@ final class PinnedSessionStoreTests: XCTestCase {
         XCTAssertEqual(store.availableSessions, bridgeClient.sessionsToReturn)
         XCTAssertEqual(bridgeClient.listCalls, [baseURL])
     }
+
+    func testRefreshSessionsRehydratesPinnedSessionFromServerBindingWhenLocalStateMissing() async throws {
+        let bridgeClient = StubBridgeSessionClient()
+        bridgeClient.sessionsToReturn = [
+            BridgeSessionSummary(id: "sess-main", title: "Main worker", source: "codex", status: "active"),
+        ]
+        bridgeClient.currentBindingToReturn = "sess-main"
+        let store = PinnedSessionStore(defaults: defaults, bridgeClient: bridgeClient)
+        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:8756"))
+
+        try await store.refreshSessions(baseURL: baseURL)
+
+        XCTAssertEqual(store.pinnedSessionID, "sess-main")
+        XCTAssertEqual(defaults.string(forKey: PinnedSessionStore.defaultsKey), "sess-main")
+    }
 }
 
 private final class StubBridgeSessionClient: BridgeSessionServing {
@@ -75,6 +90,7 @@ private final class StubBridgeSessionClient: BridgeSessionServing {
     var bindCalls: [BindCall] = []
     var sessionsToReturn: [BridgeSessionSummary] = []
     var listCalls: [URL] = []
+    var currentBindingToReturn: String?
 
     func listSessions(baseURL: URL) async throws -> [BridgeSessionSummary] {
         listCalls.append(baseURL)
@@ -83,5 +99,9 @@ private final class StubBridgeSessionClient: BridgeSessionServing {
 
     func bindSession(sessionID: String, baseURL: URL) async throws {
         bindCalls.append(BindCall(sessionID: sessionID, baseURL: baseURL))
+    }
+
+    func currentBinding(baseURL: URL) async throws -> String? {
+        currentBindingToReturn
     }
 }
