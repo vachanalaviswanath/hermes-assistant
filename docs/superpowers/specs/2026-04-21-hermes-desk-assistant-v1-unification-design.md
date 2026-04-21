@@ -2,7 +2,7 @@
 
 Status: proposed and conversation-approved
 Date: 2026-04-21
-Scope: unify the phone-facing Mac runtime for the docked Hermes desk assistant so the V1 voice loop works end to end with one setup path
+Scope: fully unify the phone-facing Mac runtime for the docked Hermes desk assistant so the V1 voice loop works end to end with one setup path, one service, and one user-facing URL
 
 ## 1. Summary
 
@@ -23,6 +23,13 @@ For V1, Hermes should move to one phone-facing Mac service with one canonical ba
 - compressed assistant status events back to the phone
 
 The iPhone should configure one Mac URL, not multiple required URLs or hidden localhost services.
+
+For this V1, "unified" means something operationally strict:
+
+- the phone talks only to the Mac service on `8756`
+- the separate `8766` bridge runtime is no longer required
+- the user never has to understand or configure `50060`
+- first-use STT warmup is acceptable, but it must happen behind the single-service contract
 
 ## 2. Product Intent
 
@@ -49,9 +56,11 @@ The user should not have to know about internal bridge splits, relay splits, or 
 - Make V1 voice work with only the required Mac assistant service(s) running
 - Eliminate the required hidden dependency on `127.0.0.1:50060`
 - Reduce iPhone setup to one canonical Mac base URL
+- Retire the separate `8766` runtime as a required assistant service
 - Keep pinned-session continuity as the core assistant model
 - Preserve calm desk-mode UX and secondary chat/operator surfaces
 - Ensure the same Mac service powers both the desk-assistant loop and operator/dashboard reads
+- Make first-use warmup and failure states understandable through user-facing status and logs
 
 ## 4. Non-Goals for V1
 
@@ -60,6 +69,7 @@ The user should not have to know about internal bridge splits, relay splits, or 
 - Full HTTPS/TLS hardening beyond trusted local-network or Tailscale use
 - Multi-device synchronization
 - Automatic fallback to iPhone-native STT
+- First-turn zero-latency guarantees
 - Refactoring the entire Hermes backend beyond what is needed for the unified desk-assistant contract
 
 ## 5. Current-State Findings
@@ -101,7 +111,7 @@ The iPhone app currently exposes a desk assistant, but the runtime still behaves
 - one URL/port for bridge-backed session control and voice streaming
 - one hidden localhost dependency for STT
 
-This makes the product feel unstable even when individual pieces are working.
+This makes the product feel unstable even when individual pieces are working, and it also makes debugging much harder because there is no single authoritative runtime boundary.
 
 ## 6. Approaches Considered
 
@@ -122,7 +132,7 @@ Cons:
 
 This is not the recommended direction.
 
-### Approach B: One phone-facing Mac service, modular internals, in-service STT
+### Approach B: One phone-facing Mac service, modular internals, managed STT warmup, and no separate `8766` runtime
 
 This merges the bridge surface into the relay/gateway surface from the iPhone's perspective while preserving internal modular boundaries on the Mac. The unified service owns the full desk-assistant contract and runs STT inside the same runtime instead of delegating to a required `50060` sidecar.
 
@@ -132,11 +142,13 @@ Pros:
 - setup matches the product story
 - removes the hidden STT sidecar dependency
 - preserves clean internal separation on the Mac
+- matches the desired long-term mental model of "one assistant service on the Mac"
 
 Cons:
 
 - moderate refactor across service boundaries
 - requires iOS settings cleanup and endpoint migration
+- requires stronger observability because more of the voice loop now hides behind one service boundary
 
 This is the recommended direction.
 
@@ -161,11 +173,13 @@ This is a valid fallback if the Mac-owned voice path proves too unstable, but it
 
 V1 should adopt Approach B.
 
-From the iPhone's perspective, Hermes should expose one unified Mac assistant service, most likely on the current `8756` surface. Internally, that service may still have several modules, but the phone should not need to know about them.
+From the iPhone's perspective, Hermes should expose one unified Mac assistant service on the current `8756` surface. Internally, that service may still have several modules, but the phone should not need to know about them.
 
-The current `8766` bridge routes should be absorbed into the unified service's assistant contract. A temporary compatibility path can remain during migration, but V1 setup should not require the user to understand or configure a second assistant-service URL.
+The current `8766` bridge routes should be absorbed into the unified service's assistant contract and the separate `8766` runtime should be retired for V1. Internal bridge logic may survive as importable modules, but not as a separately run assistant service.
 
 The hidden required dependency on `50060` should be removed from the V1 contract by moving STT into the unified Mac service itself.
+
+First-use warmup is acceptable for V1, but it must be surfaced clearly and recover cleanly.
 
 ## 8. Unified Runtime Architecture
 
@@ -181,6 +195,8 @@ That single service provides:
 - pinned-session binding
 - voice streaming for hold-to-talk
 - compressed assistant state events
+
+From the user's point of view, `8756` is the only assistant-service port that matters.
 
 ### 8.2 Internal modules
 
@@ -201,7 +217,7 @@ Inside the unified service, responsibilities should remain separated:
 
 ### 8.3 STT model
 
-For V1, STT should no longer require a separate always-on local server on `50060`.
+For V1, STT should no longer require a separate always-on local server on `50060` from the user's point of view.
 
 The unified service should own the transcription step directly. That can still reuse existing provider abstractions and model code, but the iPhone-visible contract must be:
 
@@ -209,13 +225,26 @@ The unified service should own the transcription step directly. That can still r
 - no separate STT port to configure
 - no raw localhost STT error shown to the user
 
+If a local STT sidecar still exists internally during migration, the unified service must fully manage its bootstrap/warmup lifecycle.
+
+### 8.4 Warmup behavior
+
+First-use warmup is acceptable in V1.
+
+That means:
+
+- the first hold-to-talk on a fresh Mac may take longer while STT warms up
+- the user should see an intentional assistant state such as `Preparing voice` or `Transcribing`
+- the system should not look dead or crash-like during that window
+- after warmup, subsequent turns should be materially faster and more predictable
+
 ## 9. V1 Turn Flow
 
 The V1 hold-to-talk flow should be:
 
 1. User presses and holds in `Desk Mode`
-2. iPhone streams audio to the unified Mac service
-3. Unified service runs in-process STT
+2. iPhone streams audio to the unified Mac service on `8756`
+3. Unified service runs managed STT and may warm up the local runtime on first use
 4. Final transcript is sent into the pinned Hermes session
 5. Hermes work is compressed into assistant states
 6. iPhone shows calm progress
@@ -240,6 +269,7 @@ V1 direction:
 - a single user-visible `Mac base URL`
 - phone code derives desk, dashboard, and voice routes from that one setting
 - any split URL override becomes debug-only, if it remains at all
+- the normal product should no longer teach or depend on a second assistant-service port
 
 ### 10.2 Surface behavior
 
@@ -282,6 +312,11 @@ If in-service STT fails:
 - the current turn should stop cleanly
 - typed follow-up should remain available
 
+If the failure happens during first-use warmup:
+
+- logs should make clear whether the service was bootstrapping, waiting for readiness, or failed to load the model/runtime
+- the user should still see an assistant-readable voice failure state, not internal provider details
+
 Automatic iPhone-native STT fallback is explicitly out of scope for V1.
 
 ### 11.3 Pinned session missing
@@ -299,7 +334,8 @@ To make the desk assistant truly MVP-ready, the following work is required.
 ### 12.1 Mac runtime fixes
 
 - merge the bridge-facing routes into the relay/gateway-facing Mac service
-- move STT into that unified service
+- retire `8766` as a separately run assistant service
+- move STT responsibility into that unified service
 - remove the required `50060` sidecar dependency from the V1 contract
 - keep internal session-binding and dashboard modules testable in isolation
 
@@ -310,19 +346,36 @@ To make the desk assistant truly MVP-ready, the following work is required.
 - update desk, dashboard, and operator reads to derive from one service contract
 - clean up error presentation
 
-### 12.3 Migration fixes
+### 12.3 Observability fixes
+
+- add enough logging to follow a voice turn across:
+  - route hit
+  - session binding
+  - websocket start
+  - STT bootstrap start/finish
+  - transcription success/failure
+  - Hermes session send/complete
+- ensure the iPhone debug surfaces expose enough state to tell whether the failure is:
+  - network/connectivity
+  - session binding
+  - STT warmup
+  - transcription
+  - Hermes run execution
+
+### 12.4 Migration fixes
 
 - preserve compatibility for existing stored configs long enough to migrate them
 - automatically map or rewrite stale split settings into the new canonical Mac URL model when possible
 - ensure wrong-IP errors degrade clearly
 
-### 12.4 Verification fixes
+### 12.5 Verification fixes
 
 - real-device end-to-end hold-to-talk test on the docked iPhone
 - one canonical URL setup path validation
 - pinned-session selection validation
 - dashboard/operator validation from the same base URL
 - stale session and wrong-IP recovery validation
+- first-use warmup validation with explicit user-facing state and usable follow-up turns after warmup
 
 ## 13. Testing Strategy
 
@@ -330,7 +383,7 @@ To make the desk assistant truly MVP-ready, the following work is required.
 
 - unit tests for unified session listing and session binding
 - unit tests for voice-turn route handling
-- regression test proving no required dependency on `50060` remains in the V1 path
+- regression test proving no user-visible required dependency on `50060` remains in the V1 path
 - integration tests for pinned-session run execution and compressed event output
 
 ### 13.2 iPhone-side tests
@@ -349,6 +402,7 @@ Minimum V1 sign-off should include a real phone run where:
 - hold-to-talk produces a transcript
 - Hermes returns a real pinned-session reply
 - operator/dashboard views still work without extra URL edits
+- the first-turn warmup behavior is legible and the second turn is smoother
 
 ## 14. Rollout Notes
 
@@ -356,8 +410,8 @@ The safest rollout path is:
 
 1. add unified assistant routes to the current `8756` service
 2. update the iPhone to prefer the single-base-URL contract
-3. keep `8766` only as a temporary compatibility seam if needed during migration
-4. remove or demote the second URL from normal setup once the unified path is verified
+3. move any remaining bridge-only logic behind importable modules rather than a live `8766` runtime
+4. remove or demote the second URL/port assumptions from normal setup once the unified path is verified
 
 The V1 user story should end as:
 
