@@ -2362,6 +2362,14 @@ final class ChatViewModelTests: XCTestCase {
         XCTAssertEqual(settings.relayBaseURL, "http://100.84.18.99:8756")
     }
 
+    func testRelaySettingsMigratesStaleWifiEndpointToBonjourHost() {
+        UserDefaults.standard.set("http://10.0.0.15:8756", forKey: "relayBaseURL")
+
+        let settings = RelaySettings()
+
+        XCTAssertEqual(settings.relayBaseURL, "http://MacBook-Pro.local:8756")
+    }
+
     func testRelaySettingsHandlesLoopbackAppropriatelyForCurrentRuntime() {
         UserDefaults.standard.set("http://127.0.0.1:8642/v1/responses", forKey: "relayBaseURL")
 

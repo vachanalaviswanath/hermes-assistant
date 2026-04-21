@@ -10,9 +10,10 @@ enum HermesEnvironment {
     // Rebuild/update if the Mac's LAN or Tailscale address changes.
     static let recommendedRelayURLs: [RelayEndpoint] = [
         RelayEndpoint(label: "This Mac via Tailscale", url: "http://100.84.18.99:8756", kind: .tailscale),
-        RelayEndpoint(label: "This Mac via Wi-Fi", url: "http://10.0.0.15:8756", kind: .localNetwork),
+        RelayEndpoint(label: "This Mac via Wi-Fi", url: "http://\(macHostname):8756", kind: .localNetwork),
         RelayEndpoint(label: "Simulator only (localhost)", url: "http://127.0.0.1:8756", kind: .localhost),
     ]
+    static let legacyLocalNetworkHosts: Set<String> = ["10.0.0.15"]
 
     static var defaultRelayBaseURL: String {
 #if targetEnvironment(simulator)
@@ -30,6 +31,10 @@ enum HermesEnvironment {
 
     static var localhostRelayURL: RelayEndpoint? {
         recommendedRelayURLs.first(where: { $0.kind == .localhost })
+    }
+
+    static var localNetworkRelayURL: RelayEndpoint? {
+        recommendedRelayURLs.first(where: { $0.kind == .localNetwork })
     }
 
     static func isLoopbackBaseURL(_ rawValue: String) -> Bool {
@@ -62,6 +67,10 @@ enum HermesEnvironment {
             return preferredDeviceRelayURL.url
         }
 #endif
+
+        if legacyLocalNetworkHosts.contains(host), let localNetworkRelayURL, localNetworkRelayURL.url != trimmed {
+            return localNetworkRelayURL.url
+        }
 
         var didChange = candidate != trimmed
 
