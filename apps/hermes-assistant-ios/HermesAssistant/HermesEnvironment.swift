@@ -22,9 +22,7 @@ enum HermesEnvironment {
 #endif
     }
 
-    static var defaultAssistantBridgeBaseURL: String {
-        bridgeBaseURL(forRelayBaseURL: defaultRelayBaseURL) ?? "http://127.0.0.1:8766"
-    }
+    static var defaultAssistantBridgeBaseURL: String { defaultRelayBaseURL }
 
     static var preferredDeviceRelayURL: RelayEndpoint? {
         recommendedRelayURLs.first(where: { $0.kind != .localhost })
@@ -124,10 +122,10 @@ enum HermesEnvironment {
 
     static func migratedAssistantBridgeBaseURL(from rawValue: String, relayBaseURL: String) -> String? {
         let trimmed = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let relayDerivedURL = bridgeBaseURL(forRelayBaseURL: relayBaseURL)
+        let relayDerivedURL = relayBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if trimmed.isEmpty {
-            return relayDerivedURL ?? defaultAssistantBridgeBaseURL
+            return relayDerivedURL.isEmpty ? defaultAssistantBridgeBaseURL : relayDerivedURL
         }
 
         let candidate = trimmed.contains("://") ? trimmed : "http://\(trimmed)"
@@ -137,14 +135,14 @@ enum HermesEnvironment {
             return nil
         }
 
-        if isLoopbackHost(host), let relayDerivedURL, relayDerivedURL != trimmed {
+        if isLoopbackHost(host), !relayDerivedURL.isEmpty, relayDerivedURL != trimmed {
             return relayDerivedURL
         }
 
         var didChange = candidate != trimmed
 
-        if components.port != assistantBridgePort {
-            components.port = assistantBridgePort
+        if components.port == assistantBridgePort {
+            components.port = relayPort
             didChange = true
         }
 
@@ -164,7 +162,7 @@ enum HermesEnvironment {
                 components.fragment = nil
             }
             didChange = true
-        } else if components.port == assistantBridgePort {
+        } else if components.port == relayPort {
             if components.query != nil {
                 components.query = nil
                 didChange = true
@@ -177,6 +175,11 @@ enum HermesEnvironment {
 
         guard didChange else {
             return nil
+        }
+
+        if let normalized = components.string,
+           normalized == relayDerivedURL {
+            return normalized
         }
 
         return components.string

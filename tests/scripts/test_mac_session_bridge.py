@@ -83,6 +83,37 @@ def test_session_db_provider_formats_recent_sessions():
     ]
 
 
+def test_bridge_voice_runtime_bootstraps_argmax_when_runtime_is_unreachable():
+    calls = []
+
+    class FakeResult:
+        def __init__(self, text):
+            self.text = text
+
+    async def fake_transcribe_impl(*args, **kwargs):
+        calls.append("transcribe")
+        if len([entry for entry in calls if entry == "transcribe"]) == 1:
+            raise OSError("connect failed to 127.0.0.1:50060")
+        return FakeResult("recovered transcript")
+
+    def fake_bootstrap_runner():
+        calls.append("bootstrap")
+
+    async def fake_ready_check():
+        calls.append("ready")
+
+    runtime = bridge.BridgeVoiceRuntime(
+        transcribe_impl=fake_transcribe_impl,
+        bootstrap_runner=fake_bootstrap_runner,
+        ready_check=fake_ready_check,
+    )
+
+    result = asyncio.run(runtime.transcribe(["AAAA"]))
+
+    assert result == "recovered transcript"
+    assert calls == ["transcribe", "bootstrap", "ready", "transcribe"]
+
+
 class TestMacSessionBridgeHTTP(AioHTTPTestCase):
     async def get_application(self):
         return bridge.create_app(session_provider=FakeSessionProvider())

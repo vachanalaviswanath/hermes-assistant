@@ -175,11 +175,8 @@ private struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Hermes API") {
-                    TextField("Hermes Gateway URL", text: $settings.relayBaseURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("Assistant Bridge URL", text: $settings.assistantBridgeBaseURL)
+                Section("Hermes Mac") {
+                    TextField("Mac Base URL", text: $settings.relayBaseURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField("Bearer Token (Optional)", text: $settings.relayBearerToken)
@@ -192,7 +189,7 @@ private struct SettingsView: View {
                     Text("This iPhone app keeps its own local chat history and conversation name while talking to the Hermes mobile gateway as a companion shell.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text("The assistant bridge should point at the same Mac host as Hermes, usually on port 8766.")
+                    Text("Desk mode, operator reads, and pinned-session voice all use this Mac URL in V1.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -217,11 +214,6 @@ private struct SettingsView: View {
                             .foregroundStyle(.orange)
                     }
 
-                    if settings.assistantBridgeURLLooksLocalhost {
-                        Text("The assistant bridge is still using localhost. Quick Setup updates both the Hermes gateway and desk bridge to your Mac host.")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
                 }
 
                 Section("Behavior") {

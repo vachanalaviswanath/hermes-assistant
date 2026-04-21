@@ -44,7 +44,7 @@ struct OperatorHubView: View {
                         .autocorrectionDisabled()
                 }
 
-                DeskSessionSection(assistantBridgeBaseURL: settings.assistantBridgeBaseURL)
+                DeskSessionSection(assistantBridgeBaseURL: settings.relayBaseURL)
 
                 Section("Remote Hermes") {
                     if let remoteError = snapshot.remoteErrorText {

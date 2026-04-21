@@ -2374,16 +2374,25 @@ final class ChatViewModelTests: XCTestCase {
 #endif
     }
 
-    func testRelaySettingsMigratesLoopbackAssistantBridgeToRelayHost() {
+    func testRelaySettingsDefaultsAssistantBridgeToRelayBaseURLWhenUnset() {
+        UserDefaults.standard.set("http://100.84.18.99:8756", forKey: "relayBaseURL")
+        UserDefaults.standard.removeObject(forKey: "assistantBridgeBaseURL")
+
+        let settings = RelaySettings()
+
+        XCTAssertEqual(settings.assistantBridgeBaseURL, "http://100.84.18.99:8756")
+    }
+
+    func testRelaySettingsMigratesLoopbackAssistantBridgeToCanonicalRelayHost() {
         UserDefaults.standard.set("http://100.84.18.99:8756", forKey: "relayBaseURL")
         UserDefaults.standard.set("http://127.0.0.1:8766", forKey: "assistantBridgeBaseURL")
 
         let settings = RelaySettings()
 
-        XCTAssertEqual(settings.assistantBridgeBaseURL, "http://100.84.18.99:8766")
+        XCTAssertEqual(settings.assistantBridgeBaseURL, "http://100.84.18.99:8756")
     }
 
-    func testApplyEndpointUpdatesAssistantBridgeBaseURLToMatchingDeskEndpoint() {
+    func testApplyEndpointUpdatesAssistantBridgeBaseURLToCanonicalRelayEndpoint() {
         let settings = RelaySettings()
         let endpoint = RelayEndpoint(
             label: "This Mac via Wi-Fi",
@@ -2394,7 +2403,7 @@ final class ChatViewModelTests: XCTestCase {
         settings.applyEndpoint(endpoint)
 
         XCTAssertEqual(settings.relayBaseURL, endpoint.url)
-        XCTAssertEqual(settings.assistantBridgeBaseURL, "http://10.0.0.15:8766")
+        XCTAssertEqual(settings.assistantBridgeBaseURL, "http://10.0.0.15:8756")
     }
 
     private func clearRelayDefaults() {

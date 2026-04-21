@@ -3,9 +3,12 @@ from __future__ import annotations
 import asyncio
 import base64
 import os
+import socket
+import subprocess
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 from aiohttp import WSMsgType
 from aiohttp import web
@@ -100,11 +103,14 @@ class InMemoryPinnedSessionStore:
 
 
 class BridgeVoiceRuntime:
-    def __init__(self) -> None:
+    def __init__(self, transcribe_impl=transcribe_audio_turn, bootstrap_runner=None, ready_check=None) -> None:
         config = default_public_stt_gateway_config()
         config["stt_enabled"] = True
         self._config = build_stt_provider_config(config)
         self._model = os.getenv("HERMES_SPEECH_STT_FAST_MODEL", "openai_whisper-tiny")
+        self._transcribe_impl = transcribe_impl
+        self._bootstrap_runner = bootstrap_runner or self._run_bootstrap_runner
+        self._ready_check = ready_check or self._wait_for_runtime_ready
 
     async def transcribe(self, audio_chunks: list[str], *, sample_rate_hz: int = 16_000, channels: int = 1) -> str:
         pcm16_audio_bytes = b"".join(
@@ -115,14 +121,56 @@ class BridgeVoiceRuntime:
         if not pcm16_audio_bytes:
             return ""
 
-        result = await transcribe_audio_turn(
-            self._config,
-            pcm16_audio_bytes,
-            sample_rate_hz=sample_rate_hz,
-            channels=channels,
-            model=self._model,
-        )
+        try:
+            result = await self._transcribe_impl(
+                self._config,
+                pcm16_audio_bytes,
+                sample_rate_hz=sample_rate_hz,
+                channels=channels,
+                model=self._model,
+            )
+        except Exception as exc:
+            if not self._should_bootstrap(exc):
+                raise
+            await asyncio.to_thread(self._bootstrap_runner)
+            await self._ready_check()
+            result = await self._transcribe_impl(
+                self._config,
+                pcm16_audio_bytes,
+                sample_rate_hz=sample_rate_hz,
+                channels=channels,
+                model=self._model,
+            )
         return result.text.strip()
+
+    def _should_bootstrap(self, exc: Exception) -> bool:
+        if self._config.provider != "argmax_oss":
+            return False
+        error_text = str(exc).lower()
+        return "50060" in error_text or "connect" in error_text or "connection refused" in error_text
+
+    def _run_bootstrap_runner(self) -> None:
+        script = self._config.bootstrap_script
+        repo_root = Path(__file__).resolve().parent.parent
+        subprocess.run(
+            ["bash", script, "--no-update"],
+            check=True,
+            cwd=repo_root,
+            env={**os.environ, "HERMES_HOME": os.getenv("HERMES_HOME", os.path.expanduser("~/.hermes"))},
+        )
+
+    async def _wait_for_runtime_ready(self, timeout_seconds: float = 30.0) -> None:
+        parsed = urlparse(self._config.base_url)
+        host = parsed.hostname or "127.0.0.1"
+        port = parsed.port or 80
+        deadline = time.monotonic() + timeout_seconds
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection((host, port), timeout=1.0):
+                    return
+            except OSError:
+                await asyncio.sleep(0.5)
+        raise RuntimeError("Voice transcription unavailable")
 
 
 class GatewayPinnedSessionRunner:
