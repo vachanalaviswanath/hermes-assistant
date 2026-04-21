@@ -14,6 +14,7 @@ enum BridgeAssistantEventDecodingError: Error, Equatable, Sendable {
 enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
     case progress(summary: String, sessionID: String)
     case completed(summary: String, sessionID: String)
+    case needsAttention(summary: String, sessionID: String)
 
     private enum CodingKeys: String, CodingKey {
         case type
@@ -41,6 +42,9 @@ enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
         case "assistant.completed":
             let summary = try payload.decode(String.self, forKey: .summary)
             self = .completed(summary: summary, sessionID: sessionID)
+        case "assistant.needs_attention":
+            let summary = try payload.decode(String.self, forKey: .summary)
+            self = .needsAttention(summary: summary, sessionID: sessionID)
         default:
             throw BridgeAssistantEventDecodingError.unsupportedEvent(type)
         }

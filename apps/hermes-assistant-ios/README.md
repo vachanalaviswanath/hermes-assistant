@@ -6,23 +6,26 @@ Repo home for assistant tracking:
 
 - `~/.hermes/hermes-assistant`
 
-It is no longer a thin Shortcut-only shell. The app now presents Hermes as an assistant-first mobile surface backed by the Hermes mobile gateway on port `8756`, with streaming chat, operator-hub browsing, memory snapshots, cron-job visibility, and a growing voice stack that can run either on-device or through the Unified Speech Gateway rollout path.
+It is no longer a thin Shortcut-only shell. The app now presents Hermes as a dockable assistant surface with a default `Desk Mode`, explicit pinned-session support, and a growing Mac-hosted voice path backed by the Hermes bridge stack on the same machine.
 
 ## What this app is now
 
 Think of the app as three products layered together:
 
-- **Hermes shell** — the assistant-first home screen with presence, voice state, suggested prompts, and a compact transcript/composer
+- **Desk mode** — the embodied assistant-first home screen that now leads with calm presence, one primary voice affordance, and pinned-session continuity
+- **Hermes shell / chat surface** — the secondary transcript and composer experience for when you want detail beyond the desk assistant surface
 - **Operator hub** — the secondary control surface for local sessions, remote Hermes sessions, memory, and jobs
-- **Voice front end** — a voice loop that can use local iPhone capture/playback or the emerging Unified Speech Gateway path while still using Hermes as the reasoning/tool backend
+- **Voice front end** — a voice loop that is moving toward a Mac-hosted bridge path for capture handoff, STT, pinned-session execution, and completion feedback
 
 ## What exists today
 
-- assistant-first SwiftUI home screen with a presence card, suggested prompts, transcript, and composer
+- `Desk Mode` as the default top-level surface with a pinned-session cue, calm progress/completion cards, and a primary hold-to-talk affordance
+- transcript/chat and operator detail pushed behind secondary surfaces instead of competing with the default home
 - streaming chat via `POST /gateway/mobile/runs` plus Server-Sent Events from `GET /gateway/mobile/runs/{run_id}/events`
 - local per-conversation history persisted in `UserDefaults`
 - remote Hermes dashboard summary, recent sessions, transcript drill-down, memory snapshot, and cron jobs
-- voice input through native iOS speech recognition or WhisperKit
+- pinned-session discovery and explicit pinning against the Mac Session Bridge
+- voice input capture on the phone with the in-progress bridge-driven audio path into the Mac-hosted desk assistant loop
 - text-to-speech playback for Hermes replies, plus an in-progress Unified Speech Gateway route
 - three interaction modes: **Conversation**, **Quick Dictate**, and **Command Draft**
 - voice debug event log and voice capture history inside Settings
@@ -33,9 +36,11 @@ Think of the app as three products layered together:
 
 | Flow | What happens | Main code |
 | --- | --- | --- |
+| Desk mode | The docked phone shows the assistant-first surface, keeps one session pinned, and defers detail to the chat/operator pages | `ContentView`, `DeskModeView`, `DeskAssistantViewModel`, `PinnedSessionStore` |
+| Bridge session discovery | The app reads the Mac Session Bridge for available Hermes sessions and explicitly pins one | `BridgeClient.listSessions/bindSession`, `PinnedSessionStore`, `OperatorHubView` |
 | Streaming chat | The app starts a mobile run, opens SSE, renders deltas, and finalizes the assistant bubble | `ChatViewModel.send`, `RelayClient.streamReply` |
 | Operator browsing | The app reads dashboard/session/memory/jobs routes from the same gateway base URL | `OperatorHubView`, `ChatViewModel.refreshRemoteDashboard`, `RelayClient.dashboardSummary/recentSessions/memoryPayload/jobsPayload` |
-| Voice | The app captures speech locally or through the Unified Speech Gateway, then hands text turns to Hermes and speaks replies back | `VoiceAssistant.swift`, `ChatViewModel` voice session methods, `UnifiedSpeechGatewayClient` |
+| Bridge voice loop | The desk assistant captures audio on the iPhone, streams it to the Mac Session Bridge, and waits for pinned-session completion updates | `DeskAssistantViewModel`, `BridgeClient`, `VoiceAssistant.swift`, `scripts/mac_session_bridge.py` |
 
 ## Quick start
 
@@ -95,11 +100,11 @@ xcodebuild \
 
 ### Main app path
 
-1. `RelaySettings` stores the Hermes mobile gateway base URL, bearer token, and current voice route preferences.
-2. `ChatViewModel.send(...)` asks `RelayClient` to start a mobile run.
-3. `RelayClient` sends `POST /gateway/mobile/runs`.
-4. `RelayClient` opens `GET /gateway/mobile/runs/{run_id}/events` and feeds streamed events back into `ChatViewModel`.
-5. `ContentView` / `ShellHomeView` render those events as presence changes, banners, assistant text, and pending/completed transcript state.
+1. `RelaySettings` stores both the legacy mobile-gateway base URL and the assistant bridge base URL.
+2. `ContentView` now leads with `DeskModeView` while keeping shell/operator surfaces behind secondary pages.
+3. `PinnedSessionStore` discovers and binds a specific Hermes session through `BridgeClient`.
+4. `DeskAssistantViewModel` uses `BridgeClient` plus phone-side capture to drive the bridge-backed voice loop for the pinned session.
+5. `ChatViewModel` / `RelayClient` still power the richer chat and legacy relay-backed flows behind the desk surface.
 
 ### Compatibility path that still exists
 
@@ -122,15 +127,23 @@ The same gateway base URL also powers read surfaces for:
 
 ## App surfaces
 
-### Home screen
+### Desk Mode
 
-The home screen is intentionally assistant-first:
+The default surface is intentionally assistant-first and calmer than the older shell:
 
-- assistant presence card with semantic state (`idle`, `listening`, `thinking`, `speaking`, `degraded`)
-- conversation-stage feedback for the active voice loop
-- suggested prompts when the conversation is effectively empty
+- pinned-session cue
+- embodied assistant hero
+- one primary voice affordance
+- short live summary / completion card
+- swipe access to chat and operator views instead of showing all controls at once
+
+### Chat surface
+
+The older shell-style transcript/composer remains available as a secondary surface:
+
 - recent transcript with grouped bubbles and date separators
 - bottom composer with send, mic, speech-route controls, and keyboard dismissal affordance
+- richer detail than the default desk surface
 
 ### Operator hub
 
@@ -163,6 +176,8 @@ Settings currently exposes:
 - local history clearing
 - voice capture history
 - voice debug event log
+- assistant bridge base URL
+- desk-session refresh/pin controls
 
 ## Voice pipeline
 
@@ -215,10 +230,11 @@ The current ATS posture is narrowed for local development:
 | Area | Files |
 | --- | --- |
 | App entry + routing | `HermesAssistant/HermesAssistantApp.swift`, `HermesAssistant/ContentView.swift` |
-| Shell UI | `HermesAssistant/ShellHomeView.swift`, `HermesAssistant/AssistantPresenceView.swift`, `HermesAssistant/ShellComposerView.swift`, `HermesAssistant/CompactConversationPreview.swift` |
+| Desk UI | `HermesAssistant/DeskModeView.swift`, `HermesAssistant/DeskAssistantViewModel.swift` |
+| Shell / chat UI | `HermesAssistant/ShellHomeView.swift`, `HermesAssistant/AssistantPresenceView.swift`, `HermesAssistant/ShellComposerView.swift`, `HermesAssistant/CompactConversationPreview.swift` |
 | Operator surfaces | `HermesAssistant/OperatorHubView.swift` |
-| State + orchestration | `HermesAssistant/ChatViewModel.swift` |
-| Gateway + networking | `HermesAssistant/RelayClient.swift`, `HermesAssistant/RelaySettings.swift`, `HermesAssistant/HermesEnvironment.swift` |
+| State + orchestration | `HermesAssistant/ChatViewModel.swift`, `HermesAssistant/PinnedSessionStore.swift` |
+| Bridge + gateway networking | `HermesAssistant/BridgeClient.swift`, `HermesAssistant/RelayClient.swift`, `HermesAssistant/RelaySettings.swift`, `HermesAssistant/HermesEnvironment.swift` |
 | Voice capture/playback | `HermesAssistant/VoiceAssistant.swift` |
 | Remote models | `HermesAssistant/HermesDashboardModels.swift` |
 | iOS tests | `HermesAssistantTests/ChatViewModelTests.swift` |

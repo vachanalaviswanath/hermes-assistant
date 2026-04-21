@@ -40,6 +40,11 @@ final class DeskAssistantViewModel: ObservableObject {
             liveSummaryText = nil
             completionCardText = summary
             transcriptPreviewText = nil
+        case let .needsAttention(summary, _):
+            statusLabel = "Needs Attention"
+            liveSummaryText = summary
+            completionCardText = nil
+            transcriptPreviewText = nil
         }
     }
 

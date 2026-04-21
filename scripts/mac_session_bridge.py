@@ -119,6 +119,8 @@ def _compress_event(session_id: str, event: dict) -> dict:
         preview = event.get("preview", "")
         summary = f'{event["tool_name"]}: {preview}'.strip(": ")
         return {"type": "assistant.tool", "payload": {"summary": summary, "session_id": session_id}}
+    if event["event"] == "run.failed":
+        return {"type": "assistant.needs_attention", "payload": {"summary": event["summary"], "session_id": session_id}}
     if event["event"] == "run.completed":
         return {"type": "assistant.completed", "payload": {"summary": event["summary"], "session_id": session_id}}
     return {
@@ -159,15 +161,23 @@ async def _handle_audio_commit(
     session_id: str,
     buffered_chunks: list[str],
 ) -> None:
-    await ws.send_json({"type": "assistant.transcribing", "payload": {"session_id": session_id}})
-    transcript = await app[VOICE_RUNTIME_KEY].transcribe(buffered_chunks)
-    result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
-    await ws.send_json(
-        {
-            "type": "assistant.completed",
-            "payload": {"summary": result["summary"], "session_id": session_id},
-        }
-    )
+    try:
+        await ws.send_json({"type": "assistant.transcribing", "payload": {"session_id": session_id}})
+        transcript = await app[VOICE_RUNTIME_KEY].transcribe(buffered_chunks)
+        result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
+        await ws.send_json(
+            {
+                "type": "assistant.completed",
+                "payload": {"summary": result["summary"], "session_id": session_id},
+            }
+        )
+    except Exception as exc:
+        await ws.send_json(
+            {
+                "type": "assistant.needs_attention",
+                "payload": {"summary": str(exc) or "Pinned session unavailable", "session_id": session_id},
+            }
+        )
 
 
 async def assistant_ws(request: web.Request) -> web.WebSocketResponse:

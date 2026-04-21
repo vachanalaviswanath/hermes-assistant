@@ -23,6 +23,21 @@ class FakeSessionRunner:
         return {"summary": f"Finished: {text}"}
 
 
+def test_publish_needs_attention_when_session_runner_fails():
+    event = bridge._compress_event(
+        "sess-main",
+        {
+            "event": "run.failed",
+            "summary": "Pinned session unavailable",
+        },
+    )
+
+    assert event == {
+        "type": "assistant.needs_attention",
+        "payload": {"summary": "Pinned session unavailable", "session_id": "sess-main"},
+    }
+
+
 class TestMacSessionBridgeHTTP(AioHTTPTestCase):
     async def get_application(self):
         return bridge.create_app(session_provider=FakeSessionProvider())

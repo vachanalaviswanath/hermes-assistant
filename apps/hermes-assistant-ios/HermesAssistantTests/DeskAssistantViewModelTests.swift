@@ -41,6 +41,17 @@ final class DeskAssistantViewModelTests: XCTestCase {
         XCTAssertEqual(bridgeClient.committedSessionIDs, ["sess-main"])
         XCTAssertEqual(viewModel.statusLabel, "Working")
     }
+
+    func testNeedsAttentionEventReplacesPreviousCompletionCard() {
+        let viewModel = DeskAssistantViewModel()
+        viewModel.handle(.completed(summary: "Build finished", sessionID: "sess-main"))
+
+        viewModel.handle(.needsAttention(summary: "Pinned session unavailable", sessionID: "sess-main"))
+
+        XCTAssertEqual(viewModel.statusLabel, "Needs Attention")
+        XCTAssertEqual(viewModel.liveSummaryText, "Pinned session unavailable")
+        XCTAssertNil(viewModel.completionCardText)
+    }
 }
 
 private final class StubBridgeVoiceClient: BridgeVoiceServing {
