@@ -281,10 +281,14 @@ async def _handle_audio_commit(
             }
         )
     except Exception as exc:
+        summary = str(exc) or "Pinned session unavailable"
+        normalized_summary = summary.lower()
+        if "transcription" in normalized_summary or "50060" in normalized_summary or "stt" in normalized_summary:
+            summary = "Voice transcription unavailable"
         await ws.send_json(
             {
                 "type": "assistant.needs_attention",
-                "payload": {"summary": str(exc) or "Pinned session unavailable", "session_id": session_id},
+                "payload": {"summary": summary, "session_id": session_id},
             }
         )
 

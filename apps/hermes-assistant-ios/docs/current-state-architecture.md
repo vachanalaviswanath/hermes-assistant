@@ -12,8 +12,7 @@ Today the product is:
 
 - an assistant-first iPhone client
 - with a `Desk Mode` default surface
-- with explicit pinned-session selection through a Mac Session Bridge
-- backed by a Hermes mobile gateway on `:8756`
+- with explicit pinned-session selection through unified `/assistant/*` routes on the Hermes mobile gateway on `:8756`
 - powered by streaming run events for the main chat flow
 - supplemented by dashboard/session/memory/jobs reads from the same gateway
 - still compatible with the older Apple Shortcut `/shortcut` flow
@@ -23,7 +22,7 @@ The most important architectural changes since the earlier docs are these:
 
 - the default top-level iPhone experience is now `Desk Mode`, not the older blended shell
 - the app now includes `BridgeClient`, `PinnedSessionStore`, `DeskAssistantViewModel`, and `DeskModeView`
-- the iPhone can now discover and pin a specific Hermes session through a standalone `mac_session_bridge.py` service
+- the iPhone can now discover and pin a specific Hermes session through `/assistant/*` routes served from the unified Mac gateway on `:8756`
 - the desk voice path now begins streaming audio into that bridge instead of being purely a local-device concept
 - the primary iOS chat path is now `POST /gateway/mobile/runs` plus an SSE stream
 - the older `/shortcut` path is now mainly a compatibility lane for Shortcuts/Siri/watch and for accepted/background polling behavior that still exists in the app
@@ -45,7 +44,7 @@ Current-state changes visible in code:
 - `ContentView` now defaults to `DeskModeView` and keeps chat/operator detail on secondary pages
 - `OperatorHubView` now exposes desk-session discovery and explicit pinning through `PinnedSessionStore`
 - `BridgeClient` now owns the Mac Session Bridge HTTP and WebSocket path for desk-mode session and voice work
-- `mac_session_bridge.py` now exposes `/assistant/sessions`, `/assistant/session-binding`, and `/assistant/ws`
+- `apple_shortcut_relay.py` now mounts `/assistant/sessions`, `/assistant/session-binding`, and `/assistant/ws` from the bridge module
 - the desk voice loop can now send `audio.chunk` / `audio.commit` into the bridge for pinned-session execution
 - `RelayClient.send` now calls `streamReply`, which starts a mobile run at `/gateway/mobile/runs`
 - chat replies are streamed back over Server-Sent Events from `/gateway/mobile/runs/{run_id}/events`
@@ -53,7 +52,7 @@ Current-state changes visible in code:
 - the health service string is now `hermes-mobile-gateway`
 - the jobs endpoint used by iOS is now `/api/jobs`
 - `RelaySettings` migrates old stored `:8642` URLs and endpoint-specific URLs to the current `:8756` gateway base URL
-- `RelaySettings` also stores a speech route choice (`Local Device` vs `Unified Gateway`) and associated speech-gateway settings
+- `RelaySettings` now treats the relay base URL as the canonical Mac base URL for normal desk-assistant setup
 - the UI wording now says "Hermes API" / "Hermes Gateway URL" instead of framing the connection primarily as a Shortcut relay
 - the shell is now split into clearer surfaces such as `ShellHomeView`, `ShellComposerView`, `CompactConversationPreview`, and `OperatorHubView`
 
@@ -84,7 +83,7 @@ If that simulator name is unavailable locally, use any installed iPhone simulato
 
 For local development the app expects:
 
-- a Hermes mobile gateway reachable on `:8756`
+- a unified Hermes mobile gateway reachable on `:8756`
 - a Tailscale or LAN URL for real devices
 - an optional bearer token that matches `APPLE_RELAY_KEY` when auth is enabled on the server
 - optionally, a Unified Speech Gateway service reachable through the speech-gateway settings if you are exercising the gateway speech route
@@ -153,7 +152,7 @@ That configuration matches the current development model: Hermes typically runs 
   - dashboard/session/memory/jobs routes
   - legacy Shortcut compatibility routes
 - `scripts/mac_session_bridge.py`  
-  Standalone desk-assistant bridge that exposes pinned-session discovery, binding, and a bridge-specific assistant websocket.
+  Bridge module primitives for pinned-session discovery, binding, voice orchestration, and managed STT bootstrap that are now mounted on the unified relay surface.
 - `scripts/unified_speech_gateway.py`  
   Referenced by the current app and planning docs as the speech-gateway rollout seam. The iOS app is already wired to a websocket-style Unified Speech Gateway client, even though that route is still in rollout rather than fully documented as the default production voice path.
 - `hermes_state.py`  
@@ -174,11 +173,12 @@ That configuration matches the current development model: Hermes typically runs 
 flowchart LR
     A[iPhone App\nDeskModeView + secondary surfaces] --> B[BridgeClient]
     A --> C[RelayClient]
-    B --> D[Mac Session Bridge\nmac_session_bridge.py]
-    C --> E[Hermes mobile gateway\napple_shortcut_relay.py :8756]
+    B --> E[Unified Hermes mobile gateway\napple_shortcut_relay.py :8756]
+    C --> E
 
+    E --> D[Bridge module\nmac_session_bridge.py]
     D --> F[GatewayRunner + MobileGatewayAdapter]
-    D --> G[Mac STT runtime]
+    D --> G[Managed Mac STT runtime]
     F --> H[Pinned Hermes session]
     E --> I[Dashboard/session/memory/jobs routes]
     E --> J[SSE chat runs]
@@ -277,7 +277,7 @@ The composer supports:
 
 ### 5.5 Settings
 
-The settings screen now frames the connection as both a Hermes gateway/API connection and an assistant bridge connection.
+The settings screen now frames the connection primarily as one Mac base URL for the desk assistant and operator surfaces.
 
 It includes:
 

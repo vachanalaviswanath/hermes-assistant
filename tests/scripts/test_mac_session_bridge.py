@@ -26,6 +26,11 @@ class FakeVoiceRuntime:
         return "run the smoke test"
 
 
+class FailingVoiceRuntime:
+    async def transcribe(self, audio_chunks):
+        raise RuntimeError("Transcription response did not include a text field")
+
+
 class FakeSessionRunner:
     async def send_turn(self, session_id, text):
         return {"summary": f"Finished: {text}"}
@@ -225,4 +230,32 @@ class TestMacSessionBridgeVoice(AioHTTPTestCase):
         assert completed == {
             "type": "assistant.completed",
             "payload": {"summary": "Finished: run the smoke test", "session_id": "sess-main"},
+        }
+
+
+class TestMacSessionBridgeVoiceFailure(AioHTTPTestCase):
+    async def get_application(self):
+        return bridge.create_app(
+            session_provider=FakeSessionProvider(),
+            voice_runtime=FailingVoiceRuntime(),
+            session_runner=FakeSessionRunner(),
+        )
+
+    async def test_audio_commit_maps_stt_errors_to_user_friendly_attention_copy(self):
+        ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
+        await ws.receive_json()  # assistant.bound
+
+        await ws.send_json({"type": "audio.chunk", "payload": {"audio_base64": "AAAA", "sequence": 1}})
+        await ws.send_json({"type": "audio.commit", "payload": {}})
+
+        transcribing = await ws.receive_json()
+        attention = await ws.receive_json()
+
+        assert transcribing == {
+            "type": "assistant.transcribing",
+            "payload": {"session_id": "sess-main"},
+        }
+        assert attention == {
+            "type": "assistant.needs_attention",
+            "payload": {"summary": "Voice transcription unavailable", "session_id": "sess-main"},
         }
