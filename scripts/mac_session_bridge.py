@@ -286,6 +286,24 @@ def create_app(
     app[relay._RUN_STATUS_KEY] = {}
     app[relay._MOBILE_GATEWAY_RUNS_KEY] = {}
     app[relay._MOBILE_GATEWAY_TASKS_KEY] = set()
+    register_bridge_routes(
+        app,
+        session_provider=session_provider,
+        pinned_session_store=pinned_session_store,
+        voice_runtime=voice_runtime,
+        session_runner=session_runner,
+    )
+    return app
+
+
+def register_bridge_routes(
+    app: web.Application,
+    *,
+    session_provider,
+    pinned_session_store: InMemoryPinnedSessionStore | None = None,
+    voice_runtime=None,
+    session_runner=None,
+) -> None:
     app[SESSION_PROVIDER_KEY] = session_provider
     app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
     app[VOICE_RUNTIME_KEY] = voice_runtime or BridgeVoiceRuntime()
@@ -295,7 +313,6 @@ def create_app(
     app.router.add_get("/assistant/session-binding", get_binding)
     app.router.add_post("/assistant/session-binding", set_binding)
     app.router.add_get("/assistant/ws", assistant_ws)
-    return app
 
 
 def main() -> None:

@@ -1342,6 +1342,8 @@ async def _on_cleanup(app: web.Application) -> None:
 
 
 def create_app() -> web.Application:
+    from scripts.mac_session_bridge import SessionDBSessionProvider, register_bridge_routes
+
     app = web.Application()
     app[_BACKGROUND_TASKS_KEY] = set()
     app[_CONVERSATION_STATUS_KEY] = {}
@@ -1363,6 +1365,10 @@ def create_app() -> web.Application:
         web.get("/gateway/mobile/runs/{run_id}/events", mobile_gateway_run_events),
         web.post("/shortcut", shortcut),
     ])
+    register_bridge_routes(
+        app,
+        session_provider=SessionDBSessionProvider(),
+    )
     register_unified_speech_gateway_routes(app, authorize=_is_authorized)
     app.on_cleanup.append(_on_cleanup)
     return app
