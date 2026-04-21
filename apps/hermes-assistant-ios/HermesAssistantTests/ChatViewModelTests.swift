@@ -1361,6 +1361,7 @@ final class ChatViewModelTests: XCTestCase {
 
         await viewModel.startVoiceSession(settings: settings)
         gatewayClient.emit(.error(code: "transport_disconnected", message: "socket closed", recoverable: true))
+        await Task.yield()
 
         XCTAssertEqual(viewModel.voiceSessionState, .degraded)
         XCTAssertEqual(viewModel.assistantPrimaryActionTitle, "Recover voice session")
@@ -1398,6 +1399,7 @@ final class ChatViewModelTests: XCTestCase {
             )
         )
         gatewayClient.emit(.error(code: "transport_disconnected", message: "socket closed", recoverable: true))
+        await Task.yield()
 
         XCTAssertEqual(viewModel.voiceSessionState, .degraded)
         XCTAssertNil(viewModel.autoSendStatusText)
