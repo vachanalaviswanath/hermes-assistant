@@ -2,11 +2,28 @@ import Foundation
 
 protocol BridgeServing: AnyObject {
     func decodeEvent(from data: Data) throws -> BridgeAssistantEvent
+}
+
+protocol BridgeSessionServing: AnyObject {
     func listSessions(baseURL: URL) async throws -> [BridgeSessionSummary]
     func bindSession(sessionID: String, baseURL: URL) async throws
 }
 
-final class BridgeClient: BridgeServing {
+enum BridgeClientError: Error, Equatable, LocalizedError, Sendable {
+    case invalidResponse(path: String)
+    case unsuccessfulStatusCode(path: String, statusCode: Int)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse(let path):
+            return "Bridge returned an invalid response for \(path)."
+        case .unsuccessfulStatusCode(let path, let statusCode):
+            return "Bridge request to \(path) failed with status \(statusCode)."
+        }
+    }
+}
+
+final class BridgeClient: BridgeServing, BridgeSessionServing {
     private let session: URLSession
     private let decoder: JSONDecoder
 
@@ -22,7 +39,7 @@ final class BridgeClient: BridgeServing {
     func listSessions(baseURL: URL) async throws -> [BridgeSessionSummary] {
         let requestURL = endpointURL(baseURL: baseURL, pathComponents: ["assistant", "sessions"])
         let (data, response) = try await session.data(from: requestURL)
-        try validate(response: response)
+        try validate(response: response, url: requestURL)
         return try decoder.decode(SessionListResponse.self, from: data).sessions
     }
 
@@ -34,7 +51,7 @@ final class BridgeClient: BridgeServing {
         request.httpBody = try JSONEncoder().encode(SessionBindingRequest(sessionID: sessionID))
 
         let (_, response) = try await session.data(for: request)
-        try validate(response: response)
+        try validate(response: response, url: requestURL)
     }
 
     private func endpointURL(baseURL: URL, pathComponents: [String]) -> URL {
@@ -43,13 +60,13 @@ final class BridgeClient: BridgeServing {
         }
     }
 
-    private func validate(response: URLResponse) throws {
+    private func validate(response: URLResponse, url: URL) throws {
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
+            throw BridgeClientError.invalidResponse(path: url.path)
         }
 
         guard (200 ... 299).contains(httpResponse.statusCode) else {
-            throw URLError(.badServerResponse)
+            throw BridgeClientError.unsuccessfulStatusCode(path: url.path, statusCode: httpResponse.statusCode)
         }
     }
 }

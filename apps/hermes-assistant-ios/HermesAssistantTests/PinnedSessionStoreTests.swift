@@ -39,7 +39,7 @@ final class PinnedSessionStoreTests: XCTestCase {
     }
 
     func testBindPersistsPinnedSessionIDAndRecordsBridgeBindCall() async throws {
-        let bridgeClient = StubBridgeClient()
+        let bridgeClient = StubBridgeSessionClient()
         let store = PinnedSessionStore(defaults: defaults, bridgeClient: bridgeClient)
         let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:8766"))
 
@@ -49,9 +49,24 @@ final class PinnedSessionStoreTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: PinnedSessionStore.defaultsKey), "sess-main")
         XCTAssertEqual(bridgeClient.bindCalls, [.init(sessionID: "sess-main", baseURL: baseURL)])
     }
+
+    func testRefreshSessionsUpdatesAvailableSessionsFromClient() async throws {
+        let bridgeClient = StubBridgeSessionClient()
+        bridgeClient.sessionsToReturn = [
+            BridgeSessionSummary(id: "sess-main", title: "Main worker", source: "codex", status: "active"),
+            BridgeSessionSummary(id: "sess-sidecar", title: "Sidecar", source: "codex", status: "idle"),
+        ]
+        let store = PinnedSessionStore(defaults: defaults, bridgeClient: bridgeClient)
+        let baseURL = try XCTUnwrap(URL(string: "http://127.0.0.1:8766"))
+
+        try await store.refreshSessions(baseURL: baseURL)
+
+        XCTAssertEqual(store.availableSessions, bridgeClient.sessionsToReturn)
+        XCTAssertEqual(bridgeClient.listCalls, [baseURL])
+    }
 }
 
-private final class StubBridgeClient: BridgeServing {
+private final class StubBridgeSessionClient: BridgeSessionServing {
     struct BindCall: Equatable {
         let sessionID: String
         let baseURL: URL
@@ -59,14 +74,11 @@ private final class StubBridgeClient: BridgeServing {
 
     var bindCalls: [BindCall] = []
     var sessionsToReturn: [BridgeSessionSummary] = []
-
-    func decodeEvent(from data: Data) throws -> BridgeAssistantEvent {
-        let decoder = JSONDecoder()
-        return try decoder.decode(BridgeAssistantEvent.self, from: data)
-    }
+    var listCalls: [URL] = []
 
     func listSessions(baseURL: URL) async throws -> [BridgeSessionSummary] {
-        sessionsToReturn
+        listCalls.append(baseURL)
+        return sessionsToReturn
     }
 
     func bindSession(sessionID: String, baseURL: URL) async throws {

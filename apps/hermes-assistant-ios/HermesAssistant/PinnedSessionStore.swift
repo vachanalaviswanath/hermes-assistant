@@ -9,9 +9,9 @@ final class PinnedSessionStore: ObservableObject {
     @Published private(set) var pinnedSessionID: String?
 
     private let defaults: UserDefaults
-    private let bridgeClient: BridgeServing
+    private let bridgeClient: BridgeSessionServing
 
-    init(defaults: UserDefaults = .standard, bridgeClient: BridgeServing = BridgeClient()) {
+    init(defaults: UserDefaults = .standard, bridgeClient: BridgeSessionServing = BridgeClient()) {
         self.defaults = defaults
         self.bridgeClient = bridgeClient
         self.pinnedSessionID = defaults.string(forKey: Self.defaultsKey)
