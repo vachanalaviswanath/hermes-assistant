@@ -13,6 +13,16 @@ class FakeSessionProvider:
         ]
 
 
+class FakeVoiceRuntime:
+    async def transcribe(self, audio_chunks):
+        return "run the smoke test"
+
+
+class FakeSessionRunner:
+    async def send_turn(self, session_id, text):
+        return {"summary": f"Finished: {text}"}
+
+
 class TestMacSessionBridgeHTTP(AioHTTPTestCase):
     async def get_application(self):
         return bridge.create_app(session_provider=FakeSessionProvider())
@@ -97,3 +107,31 @@ class TestMacSessionBridgeWS(AioHTTPTestCase):
         except asyncio.TimeoutError:
             pass
         await asyncio.wait_for(ws_review.close(), timeout=0.5)
+
+
+class TestMacSessionBridgeVoice(AioHTTPTestCase):
+    async def get_application(self):
+        return bridge.create_app(
+            session_provider=FakeSessionProvider(),
+            voice_runtime=FakeVoiceRuntime(),
+            session_runner=FakeSessionRunner(),
+        )
+
+    async def test_audio_commit_emits_transcribing_and_completed_events(self):
+        ws = await self.client.ws_connect("/assistant/ws?session_id=sess-main")
+        await ws.receive_json()  # assistant.bound
+
+        await ws.send_json({"type": "audio.chunk", "payload": {"audio_base64": "AAAA", "sequence": 1}})
+        await ws.send_json({"type": "audio.commit", "payload": {}})
+
+        transcribing = await ws.receive_json()
+        completed = await ws.receive_json()
+
+        assert transcribing == {
+            "type": "assistant.transcribing",
+            "payload": {"session_id": "sess-main"},
+        }
+        assert completed == {
+            "type": "assistant.completed",
+            "payload": {"summary": "Finished: run the smoke test", "session_id": "sess-main"},
+        }

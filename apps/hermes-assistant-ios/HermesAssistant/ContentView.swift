@@ -17,8 +17,22 @@ struct ContentView: View {
                 DeskModeView(
                     viewModel: deskAssistantViewModel,
                     pinnedSessionID: pinnedSessionStore.pinnedSessionID,
-                    holdToTalkAction: {
-                        Task { await viewModel.handleAssistantPrimaryAction(settings: settings) }
+                    holdToTalkStarted: {
+                        let trimmedBridgeURL = settings.assistantBridgeBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard let sessionID = pinnedSessionStore.pinnedSessionID,
+                              !trimmedBridgeURL.isEmpty,
+                              let baseURL = URL(string: trimmedBridgeURL) else {
+                            deskAssistantViewModel.showNeedsAttention("Pin a desk session and set a valid bridge URL first.")
+                            return
+                        }
+                        Task {
+                            await deskAssistantViewModel.startVoiceTurn(baseURL: baseURL, sessionID: sessionID)
+                        }
+                    },
+                    holdToTalkEnded: {
+                        Task {
+                            await deskAssistantViewModel.finishVoiceTurn()
+                        }
                     }
                 )
                 .tag(0)

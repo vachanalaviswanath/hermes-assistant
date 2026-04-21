@@ -1,12 +1,30 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import os
+import time
+import uuid
 
 from aiohttp import WSMsgType
 from aiohttp import web
 
+from scripts._assistant_repo_bootstrap import ensure_sibling_hermes_agent_on_path
+
+ensure_sibling_hermes_agent_on_path()
+
+from gateway.platforms.base import MessageEvent, MessageType
+from scripts import apple_shortcut_relay as relay
+from scripts.unified_speech_gateway_stt_runtime import (
+    build_stt_provider_config,
+    default_public_stt_gateway_config,
+    transcribe_audio_turn,
+)
+
 SESSION_PROVIDER_KEY = web.AppKey("session_provider", object)
 PINNED_SESSION_STORE_KEY = web.AppKey("pinned_session_store", object)
+VOICE_RUNTIME_KEY = web.AppKey("voice_runtime", object)
+SESSION_RUNNER_KEY = web.AppKey("session_runner", object)
 
 
 class InMemoryPinnedSessionStore:
@@ -18,6 +36,82 @@ class InMemoryPinnedSessionStore:
 
     def set(self, session_id: str) -> None:
         self._session_id = session_id
+
+
+class BridgeVoiceRuntime:
+    def __init__(self) -> None:
+        config = default_public_stt_gateway_config()
+        config["stt_enabled"] = True
+        self._config = build_stt_provider_config(config)
+        self._model = os.getenv("HERMES_SPEECH_STT_FAST_MODEL", "openai_whisper-tiny")
+
+    async def transcribe(self, audio_chunks: list[str], *, sample_rate_hz: int = 16_000, channels: int = 1) -> str:
+        pcm16_audio_bytes = b"".join(
+            base64.b64decode(chunk)
+            for chunk in audio_chunks
+            if chunk
+        )
+        if not pcm16_audio_bytes:
+            return ""
+
+        result = await transcribe_audio_turn(
+            self._config,
+            pcm16_audio_bytes,
+            sample_rate_hz=sample_rate_hz,
+            channels=channels,
+            model=self._model,
+        )
+        return result.text.strip()
+
+
+class GatewayPinnedSessionRunner:
+    def __init__(self, app: web.Application, *, client_id: str = "desk-assistant") -> None:
+        self._app = app
+        self._client_id = client_id
+
+    async def send_turn(self, session_id: str, text: str) -> dict[str, str]:
+        runner, adapter = relay._get_mobile_gateway(self._app)
+        source = relay._build_mobile_source(session_id, self._client_id)
+        session_key = runner._session_key_for_source(source)
+        current_entry = runner.session_store.get_or_create_session(source)
+        if current_entry.session_id != session_id:
+            runner.session_store.switch_session(session_key, session_id)
+
+        run_id = f"bridge_{uuid.uuid4().hex}"
+        queue: "asyncio.Queue[dict | None]" = asyncio.Queue()
+        completion_future: "asyncio.Future[None]" = asyncio.get_running_loop().create_future()
+        state = {
+            "queue": queue,
+            "conversation": session_id,
+            "session_key": session_key,
+            "session_id": session_id,
+            "source": source,
+            "chat_id": source.chat_id,
+            "completion_future": completion_future,
+            "stream_text": "",
+            "final_text": "",
+            "last_status": None,
+            "speech_handoff": None,
+            "typing_notified": False,
+            "stream_message_id": None,
+            "created_at": time.time(),
+        }
+        adapter.register_run(run_id, state)
+
+        event = MessageEvent(
+            text=text,
+            message_type=MessageType.TEXT,
+            source=source,
+            message_id=run_id,
+            internal=True,
+        )
+        await adapter.handle_message(event)
+        await completion_future
+
+        final_text = state.get("final_text") or state.get("stream_text")
+        if not final_text:
+            raise RuntimeError("Pinned session run completed without assistant text")
+        return {"summary": str(final_text)}
 
 
 def _compress_event(session_id: str, event: dict) -> dict:
@@ -59,20 +153,51 @@ async def publish_session_event(app: web.Application, session_id: str, event: di
         await ws.send_json(compressed)
 
 
+async def _handle_audio_commit(
+    app: web.Application,
+    ws: web.WebSocketResponse,
+    session_id: str,
+    buffered_chunks: list[str],
+) -> None:
+    await ws.send_json({"type": "assistant.transcribing", "payload": {"session_id": session_id}})
+    transcript = await app[VOICE_RUNTIME_KEY].transcribe(buffered_chunks)
+    result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
+    await ws.send_json(
+        {
+            "type": "assistant.completed",
+            "payload": {"summary": result["summary"], "session_id": session_id},
+        }
+    )
+
+
 async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
     session_id = request.query.get("session_id", "").strip()
     if not session_id:
         return web.json_response({"error": "session_id is required"}, status=400)
     ws = web.WebSocketResponse()
     await ws.prepare(request)
+    buffered_chunks: list[str] = []
 
     listeners = request.app["ws_clients"].setdefault(session_id, set())
     listeners.add(ws)
     await ws.send_json({"type": "assistant.bound", "payload": {"session_id": session_id}})
 
     async for message in ws:
-        if message.type == WSMsgType.ERROR:
-            break
+        if message.type != WSMsgType.TEXT:
+            if message.type == WSMsgType.ERROR:
+                break
+            continue
+
+        payload = message.json()
+        message_type = payload.get("type")
+        message_payload = payload.get("payload", {})
+        if message_type == "audio.chunk":
+            audio_base64 = message_payload.get("audio_base64") or ""
+            if audio_base64:
+                buffered_chunks.append(str(audio_base64))
+        elif message_type == "audio.commit":
+            await _handle_audio_commit(request.app, ws, session_id, buffered_chunks)
+            buffered_chunks.clear()
 
     listeners.discard(ws)
     return ws
@@ -81,10 +206,19 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
 def create_app(
     session_provider,
     pinned_session_store: InMemoryPinnedSessionStore | None = None,
+    voice_runtime=None,
+    session_runner=None,
 ) -> web.Application:
     app = web.Application()
+    app[relay._BACKGROUND_TASKS_KEY] = set()
+    app[relay._CONVERSATION_STATUS_KEY] = {}
+    app[relay._RUN_STATUS_KEY] = {}
+    app[relay._MOBILE_GATEWAY_RUNS_KEY] = {}
+    app[relay._MOBILE_GATEWAY_TASKS_KEY] = set()
     app[SESSION_PROVIDER_KEY] = session_provider
     app[PINNED_SESSION_STORE_KEY] = pinned_session_store or InMemoryPinnedSessionStore()
+    app[VOICE_RUNTIME_KEY] = voice_runtime or BridgeVoiceRuntime()
+    app[SESSION_RUNNER_KEY] = session_runner or GatewayPinnedSessionRunner(app)
     app["ws_clients"] = {}
     app.router.add_get("/assistant/sessions", list_sessions)
     app.router.add_get("/assistant/session-binding", get_binding)

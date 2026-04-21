@@ -30,13 +30,16 @@ enum BridgeAssistantEvent: Equatable, Decodable, Sendable {
         let type = try container.decode(String.self, forKey: .type)
 
         let payload = try container.nestedContainer(keyedBy: PayloadKeys.self, forKey: .payload)
-        let summary = try payload.decode(String.self, forKey: .summary)
         let sessionID = try payload.decode(String.self, forKey: .sessionID)
 
         switch type {
+        case "assistant.transcribing":
+            self = .progress(summary: "Transcribing", sessionID: sessionID)
         case "assistant.progress", "assistant.tool":
+            let summary = try payload.decode(String.self, forKey: .summary)
             self = .progress(summary: summary, sessionID: sessionID)
         case "assistant.completed":
+            let summary = try payload.decode(String.self, forKey: .summary)
             self = .completed(summary: summary, sessionID: sessionID)
         default:
             throw BridgeAssistantEventDecodingError.unsupportedEvent(type)
