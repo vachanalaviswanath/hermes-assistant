@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import logging
 import os
 import socket
 import subprocess
@@ -33,6 +34,7 @@ WS_CLIENTS_KEY = web.AppKey("ws_clients", dict)
 
 HOST = os.getenv("HERMES_ASSISTANT_BRIDGE_HOST", os.getenv("APPLE_RELAY_HOST", "127.0.0.1"))
 PORT = int(os.getenv("HERMES_ASSISTANT_BRIDGE_PORT", "8766"))
+logger = logging.getLogger("mac-session-bridge")
 
 
 class SessionDBSessionProvider:
@@ -240,12 +242,16 @@ def _compress_event(session_id: str, event: dict) -> dict:
 
 async def list_sessions(request: web.Request) -> web.Response:
     provider = request.app[SESSION_PROVIDER_KEY]
-    return web.json_response({"sessions": provider.list_sessions()})
+    sessions = provider.list_sessions()
+    logger.info("Assistant sessions requested count=%s", len(sessions))
+    return web.json_response({"sessions": sessions})
 
 
 async def get_binding(request: web.Request) -> web.Response:
     store = request.app[PINNED_SESSION_STORE_KEY]
-    return web.json_response({"session_id": store.get()})
+    session_id = store.get()
+    logger.info("Assistant binding requested session_id=%s", session_id)
+    return web.json_response({"session_id": session_id})
 
 
 async def set_binding(request: web.Request) -> web.Response:
@@ -254,6 +260,7 @@ async def set_binding(request: web.Request) -> web.Response:
     if not isinstance(session_id, str):
         return web.json_response({"error": "session_id is required"}, status=400)
     request.app[PINNED_SESSION_STORE_KEY].set(session_id)
+    logger.info("Assistant session bound session_id=%s", session_id)
     return web.json_response({"session_id": session_id})
 
 
@@ -271,9 +278,12 @@ async def _handle_audio_commit(
     buffered_chunks: list[str],
 ) -> None:
     try:
+        logger.info("Assistant voice commit received session_id=%s buffered_chunks=%s", session_id, len(buffered_chunks))
         await ws.send_json({"type": "assistant.transcribing", "payload": {"session_id": session_id}})
         transcript = await app[VOICE_RUNTIME_KEY].transcribe(buffered_chunks)
+        logger.info("Assistant transcription completed session_id=%s chars=%s", session_id, len(transcript))
         result = await app[SESSION_RUNNER_KEY].send_turn(session_id, transcript)
+        logger.info("Assistant session runner completed session_id=%s", session_id)
         await ws.send_json(
             {
                 "type": "assistant.completed",
@@ -285,6 +295,7 @@ async def _handle_audio_commit(
         normalized_summary = summary.lower()
         if "transcription" in normalized_summary or "50060" in normalized_summary or "stt" in normalized_summary:
             summary = "Voice transcription unavailable"
+        logger.exception("Assistant voice commit failed session_id=%s summary=%s", session_id, summary)
         await ws.send_json(
             {
                 "type": "assistant.needs_attention",
@@ -303,6 +314,7 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
 
     listeners = request.app[WS_CLIENTS_KEY].setdefault(session_id, set())
     listeners.add(ws)
+    logger.info("Assistant voice websocket opened session_id=%s", session_id)
     await ws.send_json({"type": "assistant.bound", "payload": {"session_id": session_id}})
 
     async for message in ws:
@@ -323,6 +335,7 @@ async def assistant_ws(request: web.Request) -> web.WebSocketResponse:
             buffered_chunks.clear()
 
     listeners.discard(ws)
+    logger.info("Assistant voice websocket closed session_id=%s", session_id)
     return ws
 
 
